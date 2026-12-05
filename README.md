@@ -6,7 +6,7 @@
 
 [한국어](README.ko.md)
 
-An unofficial CLI and Python library for reading and changing ipTIME routers that run the new firmware 16.x admin UI.
+An unofficial CLI and Python library for ipTIME routers. Supports the new admin UI, with experimental read-only support for the classic UI.
 
 Python 3.9+ · no dependencies
 
@@ -73,7 +73,7 @@ The fake router serves fixed, invented devices on localhost. Start it with `pyth
 
 ## Why
 
-The firmware 16.x admin UI talks to the router through a JSON endpoint. `iptime-cli` uses that endpoint for terminal commands and Python calls; it does not support the older firmware 14.x UI or other router brands.
+The new admin UI talks to the router through a JSON endpoint. `iptime-cli` uses that endpoint for terminal commands and Python calls. On the classic admin UI, it uses separate read-only CGI routes. Other router brands are not supported.
 
 Read commands do not change router settings. Write commands show a confirmation or accept `--dry-run`; in non-interactive use they require `--yes`. Login may end an admin session open in a browser. A firmware upgrade reboots the router and interrupts the network.
 
@@ -85,13 +85,33 @@ Read commands do not change router settings. Write commands show a confirmation 
 | `iptime dhcp list`, `port list` | Existing leases, reservations and forwarding rules |
 | `iptime dhcp reserve`, `port add`, `port rm` | DHCP and forwarding settings |
 | `iptime remote-admin`, `firmware check` | Remote access and firmware status |
+| `iptime checkup` | Read-only safety findings and suggested fixes; Korean when `LANG` starts with `ko` |
+| `iptime history`, `iptime undo [--to ID] --dry-run` | List attempted writes and preview reverting one |
+| `iptime backup`, `iptime restore FILE --dry-run` | Export password-free JSON and preview restoring supported settings |
 | `iptime call`, `iptime methods` | Raw API methods and their recorded status |
 
 Add `--json` to read commands for scripts. Wi-Fi passwords are hidden unless you pass `--show-secrets`. The Python API starts with `Router(host, user, password).call(method, params)`.
 
+## Check before changing settings
+
+Start with `iptime checkup`. It skips checks the router cannot answer. Some fixes require the router's admin page; where the CLI supports a fix, the report gives a preview command. Show the preview to the person before applying the change.
+
+```console
+$ iptime backup > router-backup.json
+$ iptime history
+$ iptime undo --dry-run
+$ iptime restore router-backup.json --dry-run
+```
+
+Before a write, iptime-cli saves a timestamped JSON snapshot in `~/.local/state/iptime-cli/history/` (or under `$XDG_STATE_HOME`). If it cannot save the snapshot, it stops before writing. Dry runs do not create history entries. Entries record **attempted** changes, including requests that fail. `undo --to ID` restores the settings from just before that attempt, not every change since then; without an ID it selects the latest attempt for that router address. Both `undo` and `restore` require the normal write confirmation.
+
+Undo covers supported user port forwards, DHCP reservations, remote admin settings and UPnP. Restoring a backup **replaces** these supported settings, including removing entries absent from the backup. Wi-Fi, WPS and DHCP server information is included when readable but is not restored. Passwords and opaque vendor backup data are never saved. Firmware updates, reboots and unsupported raw writes do not have automatic undo. Backup files still contain private network settings; keep them local.
+
 ## Limits
 
-The supported admin UI is firmware 16.x. Commands have been exercised with the bundled fake router; router models and firmware variants are listed in the project’s method catalog. Do not infer a router’s state after a failed connection.
+The new admin UI is the supported path for writes, raw API calls, checkup and backup/restore. `--dry-run` commands that do not connect can only preview new-UI requests.
+
+**Experimental classic UI:** `info`, `clients`, `wan`, `wifi`, `port list`, `dhcp list` (reservations only), `remote-admin` (view only), and `firmware check` (running build only) use data available on the old screens. Most reads require IUX, which is not present in all classic firmware. If the sign-in screen requires a CAPTCHA, use the browser. Use `python -m iptime_cli.fake_router --old-ui` to rehearse locally. See [firmware findings and hardware limits](docs/old-admin-ui.md); these commands were exercised on the fake, not on classic hardware.
 
 ## Contributing
 

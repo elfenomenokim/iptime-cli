@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses `MAJOR.MINOR.PATCH`.
 
+## [0.2.0] - 2026-12-05
+
+### Added
+
+- Every write first saves a snapshot of the settings it changes; `iptime history` lists them and
+  `iptime undo [--to ID] [--dry-run]` restores port forwards, DHCP reservations, remote admin and UPnP.
+  `iptime backup` and `iptime restore FILE --dry-run` cover a full readable snapshot. A write is refused
+  when its snapshot cannot be saved, and without a terminal a write needs `--yes`.
+- `iptime checkup`: a read-only report in plain words (Korean under a Korean locale) with severity and
+  the exact dry-run fix command, covering firmware, exposed service ports, remote admin and more.
+- Experimental reads for the classic ipTIME admin UI, a local `--old-ui` fake router, and [firmware compatibility notes](docs/old-admin-ui.md). Classic writes are not supported.
+
 ## [0.1.4] - 2026-11-18
 
 ### Fixed

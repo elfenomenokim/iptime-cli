@@ -1,4 +1,4 @@
-"""HTTP client and typed helpers for the ipTIME JSON API (new admin UI, firmware 16.x)."""
+"""HTTP client and typed helpers for the ipTIME admin interfaces."""
 from __future__ import annotations
 
 import http.client
@@ -26,7 +26,7 @@ class ConnectError(IptimeError):
 
 
 class OldUiError(IptimeError):
-    """The router serves the old admin UI, which this package does not support yet."""
+    """The requested operation or page is unsupported on the classic admin UI."""
 
 
 class LoginError(IptimeError):
@@ -104,7 +104,7 @@ class Station:
     up_bytes: Optional[int] = None
     addressing: str = ""    # "dhcp" or "static"
     lease_remaining: Optional[int] = None
-    reserved: bool = False
+    reserved: Optional[bool] = False
 
     def as_dict(self) -> dict:
         return asdict(self)
@@ -162,6 +162,8 @@ class Router:
         self.user, self.password = user, password
         self.timeout, self.dry_run = timeout, dry_run
         self.logged_in = False
+        self._ui_detected = False
+        self._legacy_ui = None
         self.sent: list = []          # every request that went to /cgi/service.cgi (without secrets)
         handlers: list = [urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())]
         if self.base.startswith("https") and not verify_tls:
@@ -181,10 +183,15 @@ class Router:
         """Log out (best effort)."""
         if self.logged_in:
             try:
-                self._post({"method": "session/logout"})
+                if self._legacy_ui is not None:
+                    self._legacy_ui.logout()
+                else:
+                    self._post({"method": "session/logout"})
             except IptimeError:
                 pass
             self.logged_in = False
+        self._ui_detected = False
+        self._legacy_ui = None
 
     def _open(self, req):
         try:
@@ -210,10 +217,8 @@ class Router:
         try:
             data = json.loads(raw)
         except ValueError:
-            raise OldUiError(
-                "old admin UI not supported yet: /cgi/service.cgi did not answer JSON "
-                f"(HTTP {getattr(resp, 'status', '?')}). Only the new admin UI (firmware 16.x, "
-                "served at /ui/) is supported.") from None
+            raise IptimeError("/cgi/service.cgi did not answer JSON "
+                              f"(HTTP {getattr(resp, 'status', '?')})") from None
         if not isinstance(data, dict):
             raise IptimeError(f"unexpected answer from the router: {raw[:80]!r}")
         return data
@@ -225,24 +230,38 @@ class Router:
         return body
 
     def connect(self) -> None:
-        """Fetch the admin UI once (sets the cookie) and refuse the old admin UI."""
+        """Prefer the Flutter UI. Select classic only after a positive login-page match."""
+        if self._ui_detected:
+            return
         resp = self._open(urllib.request.Request(self.base + "/ui/"))
         try:
             page = resp.read(65536).decode("utf-8", "replace")
+            status = resp.status
         except (OSError, http.client.HTTPException) as exc:
             raise ConnectError(f"the router dropped the connection mid-answer: {exc}") from exc
-        status = getattr(resp, "status", 200)
-        if status != 200 or "flutter" not in page.lower():
-            raise OldUiError(
-                "old admin UI not supported yet: no new admin UI at "
-                f"{self.base}/ui/ (HTTP {status}). This package needs firmware 16.x.")
+        finally:
+            resp.close()
+        if status != 200 or not re.search(r"\bflutter(?:_bootstrap)?\.js\b", page, re.I):
+            from .old_ui import OldRouter
+            self._legacy_ui = OldRouter.detect(self)
+            if self._legacy_ui is None:
+                raise OldUiError(f"unrecognized ipTIME admin UI at {self.base} (/ui/ HTTP {status})")
+        self._ui_detected = True
+
+    @property
+    def legacy_ui(self) -> bool:
+        self.connect()
+        return self._legacy_ui is not None
 
     def login(self) -> None:
         if self.logged_in:
             return
         if not self.password:
             raise LoginError("no password given")
-        self.connect()
+        if self.legacy_ui:
+            self._legacy_ui.login()
+            self.logged_in = True
+            return
         data = self._post({"method": "session/login",
                            "params": {"id": self.user, "pw": self.password}})
         if data.get("result") == "done":
@@ -262,13 +281,19 @@ class Router:
         """Send one call and return the whole answer ({"result": ..., "error": ...})."""
         body = self.request_for(method, params)
         if self.dry_run and classify(method, params) in ("write", "danger"):
+            if self._legacy_ui is not None:
+                raise OldUiError(f"{method}: writes are not supported on the experimental classic UI")
             return {"dry_run": True, "would_send": {"POST": self.base + "/cgi/service.cgi",
                                                     "body": body}}
+        if self._legacy_ui is not None or (not self.logged_in and self.legacy_ui):
+            raise OldUiError(f"{method}: raw service calls and writes require the new admin UI")
         self.login()
         data = self._post(body)
         if (data.get("error") or {}).get("message") == "Unauthenticated" and method != "session/login":
-            self.logged_in = False           # session expired: log in once more and retry
-            self.login()
+            self.logged_in = self._ui_detected = False
+            if self.legacy_ui:
+                raise OldUiError("admin interface changed; not replaying the service call")
+            self.login()                     # session expired: log in once more and retry
             data = self._post(body)
         self.sent.append(body)
         return data
@@ -291,9 +316,13 @@ class Router:
         return self.call("session/info")
 
     def product(self) -> dict:
+        if self.legacy_ui:
+            return self._legacy_ui.product()
         return self.call("product/info")
 
     def firmware(self) -> dict:
+        if self.legacy_ui:
+            return self._legacy_ui.firmware()
         info = self.call("firmware/info")
         try:
             latest = self.call("firmware/version/latest")
@@ -305,12 +334,16 @@ class Router:
         return info
 
     def system(self, secrets: bool = False) -> dict:
+        if self.legacy_ui:
+            return self._legacy_ui.system()
         data = self.call("system/info")
         if not secrets:
             data = _mask(data)
         return data
 
     def wan(self) -> dict:
+        if self.legacy_ui:
+            return self._legacy_ui.wan()
         info = self.call("network/interface/wan1/info")
         info["dns"] = _try(self, "network/dns/info")
         for port in _try(self, "port/link/status") or []:
@@ -323,6 +356,8 @@ class Router:
         return info
 
     def lan(self) -> dict:
+        if self.legacy_ui:
+            return self._legacy_ui.lan()
         info = self.call("network/interface/lan/info")
         info["dhcp"] = _try(self, "dhcpd/config/get", "lan")
         return info
@@ -332,11 +367,15 @@ class Router:
                 for x in self.call("dhcpd/lease/show", "lan") or []]
 
     def reservations(self) -> list:
+        if self.legacy_ui:
+            return self._legacy_ui.reservations()
         return [Reservation(x["mac"].upper(), x.get("ip", ""), x.get("desc", ""))
                 for x in self.call("dhcpd/reservedaddr/show", "lan") or []]
 
     def stations(self) -> list:
-        """All devices the router sees, merged with DHCP leases and reservations."""
+        """All devices the router sees, with lease details where available."""
+        if self.legacy_ui:
+            return self._legacy_ui.stations()
         leases = {x.mac: x for x in self.leases()}
         reserved = {x.mac for x in self.reservations()}
         out = []
@@ -360,6 +399,8 @@ class Router:
 
     def wifi(self, secrets: bool = False) -> list:
         """One row per SSID, with band and running state."""
+        if self.legacy_ui:
+            return self._legacy_ui.wifi(secrets)
         bands = {b["band"]: b for b in self.call("wireless/band/show") or []}
         band_info = {b["band"]: b for b in self.call("wireless/band/info") or []}
         running = {b["bss"]: b for b in self.call("wireless/bss/info") or []}
@@ -383,6 +424,8 @@ class Router:
         return rows
 
     def port_forwards(self, kind: str = "user") -> list:
+        if self.legacy_ui:
+            return self._legacy_ui.port_forwards(kind)
         out = []
         for x in self.call("portforward/get", kind) or []:
             out.append(PortForward(x["name"], x.get("protocol", ""), x.get("target", ""),
@@ -391,6 +434,8 @@ class Router:
         return out
 
     def remote_admin(self) -> dict:
+        if self.legacy_ui:
+            return self._legacy_ui.remote_admin()
         return self.call("http/config")
 
     # -- writes (never called unless you call them; honour dry_run) ----------------------------
@@ -415,6 +460,8 @@ class Router:
     def set_remote_admin(self, enabled: bool, port: Optional[int] = None):
         """Turn remote (WAN) HTTP admin on or off.  ``on`` exposes the admin page to the internet;
         ``off`` closes both the HTTP and the HTTPS remote admin endpoints."""
+        if self.legacy_ui:
+            raise OldUiError("remote-admin changes are not supported on the experimental classic UI")
         current = self.remote_admin()
         params = {"remotehttp_flag": bool(enabled),
                   "remotehttp_port": int(port or current.get("remotehttp_port") or 8080),
@@ -435,6 +482,8 @@ class Router:
         ``firmware/info``.  Nothing is uploaded; the router downloads the image itself.
         ``progress(message)`` is called on each stage change.  ``dry_run`` returns the two requests.
         """
+        if self.legacy_ui:
+            raise OldUiError("firmware upgrades are not supported on the experimental classic UI")
         say = progress or (lambda _msg: None)
         before = self.firmware()
         old, latest = str(before.get("version")), before.get("latest")
@@ -461,7 +510,7 @@ class Router:
                 # the timeout, and let the real error reach the caller
                 raise
             except IptimeError:             # router rebooting: no answer, or the session is gone
-                self.logged_in = False
+                self.logged_in = self._ui_detected = False
                 if last_stage != "unreachable":
                     say("router is rebooting (unreachable)")
                 last_stage, active_seen = "unreachable", True

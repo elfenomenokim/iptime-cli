@@ -1,11 +1,11 @@
 ---
 name: iptime-cli
-description: Look at or change a home ipTIME router (new admin UI, firmware 16.x) from the terminal - connected devices, DHCP reservations, port forwarding, Wi-Fi, WAN, remote admin. Use when the user asks who is on the network, to open a port, to reserve an IP, or to check the router.
+description: Read or change a home ipTIME router from the terminal (new UI; experimental reads on classic UI). Covers connected devices, DHCP, port forwarding, Wi-Fi, WAN, and remote admin.
 ---
 
 # iptime-cli
 
-Unofficial CLI for ipTIME routers with the new admin UI (firmware 16.x). Install with `pipx install iptime-cli`; address and credentials come from `IPTIME_HOST`, `IPTIME_USER`, `IPTIME_PASSWORD` or `~/.config/iptime-cli/config`.
+Unofficial CLI for ipTIME routers. The new admin UI supports reads and writes; the classic UI has [experimental read-only support](../../docs/old-admin-ui.md). Install with `pipx install iptime-cli`; address and credentials come from `IPTIME_HOST`, `IPTIME_USER`, `IPTIME_PASSWORD` or `~/.config/iptime-cli/config`.
 
 ## Reads (safe)
 
@@ -24,7 +24,7 @@ iptime firmware check --json
 
 `iptime port add NAME --target IP --ext PORT [--int PORT] [--proto tcp|udp|tcpudp]`, `iptime port rm NAME`, `iptime dhcp reserve MAC IP [--name N]`, `iptime dhcp unreserve MAC`, `iptime remote-admin on|off`, `iptime firmware upgrade`, `iptime reboot`.
 
-Always: run with `--dry-run`, show the request to the user, get a yes, run again with `--yes`, then read the state back. `firmware upgrade` and `reboot` drop the network for minutes. Never run `reboot`, `firmware upgrade` or `remote-admin on` unless the user asked for exactly that.
+Writes require the new admin UI. Always: run with `--dry-run`, show the request to the user, get a yes, run again with `--yes`, then read the state back. `firmware upgrade` and `reboot` drop the network for minutes. Never run `reboot`, `firmware upgrade` or `remote-admin on` unless the user asked for exactly that.
 
 ## Cautions
 

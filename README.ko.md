@@ -6,7 +6,7 @@
 
 [English](README.md)
 
-새 관리자 화면(펌웨어 16.x)을 쓰는 ipTIME 공유기를 터미널과 파이썬에서 읽고 설정하는 비공식 CLI·라이브러리입니다.
+ipTIME 공유기를 터미널과 파이썬에서 관리하는 비공식 CLI·라이브러리입니다. 새 관리자 화면을 지원하며, 구형 화면은 조회만 실험적으로 지원합니다.
 
 Python 3.9+ · no dependencies
 
@@ -71,7 +71,7 @@ POST http://127.0.0.1:18180/cgi/service.cgi
 
 ## 이 도구가 하는 일
 
-펌웨어 16.x 관리자 화면은 JSON 엔드포인트로 공유기와 통신합니다. `iptime-cli`는 같은 엔드포인트를 명령과 파이썬 호출에 씁니다. 펌웨어 14.x 이전 화면과 다른 브랜드 공유기는 지원하지 않습니다.
+새 관리자 화면은 JSON 엔드포인트로 공유기와 통신합니다. `iptime-cli`는 같은 엔드포인트를 명령과 파이썬 호출에 씁니다. 구형 관리자 화면에서는 별도의 CGI로 설정을 조회합니다. 다른 브랜드 공유기는 지원하지 않습니다.
 
 조회 명령은 설정을 바꾸지 않습니다. 변경 명령은 실행 전 확인을 받거나 `--dry-run`으로 요청만 보여 줍니다. 터미널이 없는 환경에서는 `--yes`가 있어야 변경합니다. 로그인하면 브라우저 관리자 세션이 끝날 수 있습니다. 펌웨어 업그레이드 중에는 공유기가 재부팅되어 네트워크가 끊깁니다.
 
@@ -83,13 +83,33 @@ POST http://127.0.0.1:18180/cgi/service.cgi
 | `iptime dhcp list`, `port list` | 임대, 고정 할당, 포트포워딩 규칙 |
 | `iptime dhcp reserve`, `port add`, `port rm` | DHCP·포트포워딩 설정 |
 | `iptime remote-admin`, `firmware check` | 원격 관리와 펌웨어 상태 |
+| `iptime checkup` | 설정 변경 없이 보안 점검과 조치 안내. `LANG`이 `ko`로 시작하면 한국어로 표시 |
+| `iptime history`, `iptime undo [--to ID] --dry-run` | 변경 시도 이력 조회와 되돌리기 미리 보기 |
+| `iptime backup`, `iptime restore FILE --dry-run` | 비밀번호 없는 JSON 백업과 복원 미리 보기 |
 | `iptime call`, `iptime methods` | API 메서드 호출과 기록된 상태 |
 
 조회 명령에 `--json`을 붙이면 스크립트에서 읽기 편한 JSON을 받습니다. 와이파이 비밀번호는 `--show-secrets`를 줘야 보입니다. 파이썬 API는 `Router(host, user, password).call(method, params)`로 시작합니다.
 
+## 설정을 바꾸기 전에
+
+`iptime checkup`부터 실행하세요. 공유기가 정보를 주지 않는 항목은 따로 표시합니다. 명령으로 조치할 수 있으면 미리 보기 명령을 보여 줍니다. 나머지는 공유기 관리 화면에서 바꾸세요. 실제 변경 전에 미리 보기를 사용자에게 보여 주세요.
+
+```console
+$ iptime backup > router-backup.json
+$ iptime history
+$ iptime undo --dry-run
+$ iptime restore router-backup.json --dry-run
+```
+
+변경 전에 `~/.local/state/iptime-cli/history/`(또는 `$XDG_STATE_HOME` 아래)에 시간과 설정을 JSON으로 저장합니다. 저장하지 못하면 공유기 설정을 바꾸지 않습니다. 미리 보기만 하면 이력이 남지 않습니다. 이력에는 실패한 요청도 **변경 시도**로 남습니다. `undo --to ID`는 해당 시도 직전의 설정으로 되돌립니다. ID가 없으면 이 공유기 주소의 마지막 시도를 선택합니다. `undo`와 `restore`도 실제 실행 전에 확인이 필요합니다.
+
+사용자가 만든 포트포워딩 규칙, DHCP 고정 할당, 원격 관리, UPnP 설정을 되돌릴 수 있습니다. 백업에서 복원하면 이 항목들을 **교체**하므로 백업에 없는 항목은 삭제합니다. 와이파이, WPS, DHCP 서버 설정은 읽을 수 있을 때 저장하지만 복원하지 않습니다. 비밀번호와 제조사 전용 백업 데이터는 저장하지 않습니다. 펌웨어 업데이트, 재부팅, 지원하지 않는 API 변경은 자동으로 되돌릴 수 없습니다. 백업에는 내부 네트워크 설정이 있으므로 로컬에 보관하세요.
+
 ## 지원 범위
 
-지원 대상은 펌웨어 16.x 관리자 화면입니다. 명령은 포함된 가짜 공유기에서 실행할 수 있습니다. 실제 모델과 펌웨어별 메서드 기록은 코드의 카탈로그를 확인하세요. 연결에 실패했을 때 공유기 상태를 추측하지 마세요.
+설정 변경, API 직접 호출, 보안 점검, 백업과 복원은 새 관리자 화면이 필요합니다. 공유기에 연결하지 않는 `--dry-run`은 새 화면용 요청만 보여 줍니다.
+
+**구형 관리자 화면(실험적 지원):** `info`, `clients`, `wan`, `wifi`, `port list`, `dhcp list`(고정 할당만), `remote-admin`(조회만), `firmware check`(설치 버전만)를 지원합니다. 대부분의 조회는 구형 모바일 관리 화면인 IUX가 있어야 합니다. 로그인 화면에서 보안 문자를 요구하면 브라우저를 사용하세요. `python -m iptime_cli.fake_router --old-ui`로 연습할 수 있습니다. 가짜 공유기에서 확인했으며 구형 실기기에서는 확인하지 않았습니다. [펌웨어 분석과 실기기 확인 범위](docs/old-admin-ui.md)를 참고하세요.
 
 ## 기여
 

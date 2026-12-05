@@ -1,6 +1,6 @@
 # AGENTS.md — iptime-cli
 
-Instructions for an AI agent asked to look at or change an ipTIME router (new admin UI, firmware 16.x) from a terminal.
+Instructions for an AI agent asked to look at or change an ipTIME router from a terminal.
 
 ## Set up for a user
 
@@ -8,18 +8,18 @@ Goal: the user can run `iptime info` against their own ipTIME router. Run these 
 
 1. Check what is present.
    - `uv --version` prints a version. If not: `curl -LsSf https://astral.sh/uv/install.sh | sh`, then open a new shell or `export PATH="$HOME/.local/bin:$PATH"`.
-   - Ask which router model and firmware the user has. Only the new admin UI (firmware 16.x) works; `old admin UI not supported yet` means stop and say so.
+   - Ask which router model and firmware the user has. The classic UI has experimental read-only support; check [the supported reads](docs/old-admin-ui.md). Use the new UI for writes.
 2. Install: `uv tool install iptime-cli` (no other dependency, Python 3.9+; uv fetches Python itself). `iptime --version` prints `0.1.4` or newer.
 3. Rehearse on the bundled fake router before touching hardware:
    `uvx --from iptime-cli python -m iptime_cli.fake_router --port 8089 &`, then
    `IPTIME_HOST=127.0.0.1:8089 IPTIME_USER=admin IPTIME_PASSWORD=secret iptime info` prints `Model            ipTIME FAKE-1000`. Stop the fake router afterwards.
 4. Only the person can supply these. Ask exactly: "공유기 관리 주소(보통 192.168.0.1)와 관리자 아이디, 비밀번호를 알려주세요. 지금 공유기 관리 화면을 브라우저에 열어 두셨다면 로그인이 풀릴 수 있으니 닫아 주세요."
    Save them without printing the password: `IPTIME_HOST`, `IPTIME_USER` as environment variables, and the password in `~/.config/iptime-cli/config` (`password = ...`, `chmod 600`). Never put it in a command line, a commit or a message.
-5. Prove it, read-only: `iptime info --json` exits 0 and prints one JSON object with `product` and `firmware`. Then `iptime clients` lists the user's devices.
+5. On the new UI, run `iptime checkup` first for read-only safety findings. Then `iptime info --json` exits 0 and prints one JSON object with `product` and `firmware`. Then `iptime clients` lists the user's devices.
 6. If it fails, in this order:
    - `error: cannot reach http://...`: wrong address, or the user is not on the router's network. Ask the user; do not scan the network.
    - `error: login failed: ...`: wrong user or password. Stop after one try (a captcha or login block follows repeated failures) and ask the user to check by logging in from a browser.
-   - `old admin UI not supported yet`: firmware older than 16.x. The tool cannot help.
+   - `classic admin requests a CAPTCHA` or an unrecognized classic form: stop and use the router's browser interface. A classic IUX read error means the image may not offer that route.
    - HTTPS router with a self-signed certificate: add `--insecure` only after the user agrees.
 7. Writes (`port add`, `dhcp reserve`, `remote-admin`, `reboot`, `firmware upgrade`) are not part of setup; see "Writes: always dry-run first" below.
 
@@ -40,11 +40,12 @@ Goal: the user can run `iptime info` against their own ipTIME router. Run these 
 
 Use it for: who is connected, which IP a device has, reserving a DHCP address, opening or closing a port forward, checking Wi-Fi/WAN/firmware, switching remote (WAN) admin off.
 
-Do not use it when the router shows an old admin page (firmware 14.x and earlier; the tool answers `old admin UI not supported yet`), for another brand, or to change Wi-Fi settings (read-only here).
+Do not use it for another brand or to change Wi-Fi settings. On the classic UI, do not attempt writes or assume IUX support based on the firmware number.
 
 ## Use
 
 ```console
+$ iptime checkup                # start here; reports only checks with router evidence
 $ iptime info --json            # model, firmware, latest firmware
 $ iptime clients --json         # every device: ip, mac, name, wired/wireless, lease
 $ iptime port list --json
@@ -57,11 +58,13 @@ Every read command takes `--json` and prints one JSON value. On failure the exit
 
 ## Writes: always dry-run first
 
-`port add|rm`, `dhcp reserve|unreserve`, `remote-admin on|off`, `firmware upgrade`, `reboot`, and `call` of any method that is not a read change the real router.
+`port add|rm`, `dhcp reserve|unreserve`, `remote-admin on|off`, `firmware upgrade`, `reboot`, `undo`, `restore`, and `call` of any method that is not a read change the real router.
 
 1. Run the command with `--dry-run` and read the printed request.
 2. Show it to the user and get a yes for that exact change.
 3. Run it again with `--yes` instead of `--dry-run`, then read it back (`port list`, `dhcp list`, `remote-admin`).
+
+Writes make a password-free pre-change snapshot or stop before changing the router. `iptime history` lists attempted writes; a failed request may still have a snapshot. Use `iptime undo [--to ID] --dry-run` to see how to restore the affected settings, and get the same exact-change authorization before applying it. Undo is not available for all writes. For a broader preview, export with `iptime backup > router-backup.json` and run `iptime restore router-backup.json --dry-run`; supported sections are replaced, not merged.
 
 `iptime firmware check --json` is a read. `firmware upgrade` reboots the router and drops the network for a few minutes (a person should run it by hand at a quiet time; never schedule it). Do not run `reboot`, `firmware upgrade` or `remote-admin on` without the user asking for exactly that. `remote-admin on` opens the admin page to the internet.
 

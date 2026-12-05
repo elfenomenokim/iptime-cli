@@ -5,8 +5,9 @@ import argparse
 import json
 import sys
 import time
+from pathlib import Path
 
-from . import __version__, config
+from . import __version__, checkup, config, history
 from .catalog import all_methods, classify
 from .client import ApiError, IptimeError, PortForward, Router, _mask, normalize_mac
 from .render import human_bytes, human_duration, pairs, table
@@ -42,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     common = make_common(True)
 
-    p = argparse.ArgumentParser(prog="iptime", description="Unofficial command line for ipTIME routers with the new admin UI (firmware 16.x).",
+    p = argparse.ArgumentParser(prog="iptime", description="Unofficial ipTIME CLI. The classic admin UI has experimental read-only support; writes require the new UI.",
                                 epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", action="version", version=f"iptime-cli {__version__}")
     for action in make_common(False)._actions:
@@ -59,6 +60,13 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--wired", action="store_true", help="only wired devices")
     add("wan", "WAN link: type, IP, gateway, DNS, link speed, traffic")
     add("wifi", "SSIDs, bands, channels and security")
+    add("checkup", "read-only safety checks with suggested fixes")
+    add("history", "list pre-change snapshots for this router address (offline)")
+    add("backup", "print a readable, password-free settings snapshot as JSON")
+    undo = add("undo", "restore settings from before a recorded change")
+    undo.add_argument("--to", metavar="ID", help="history entry to use instead of the latest")
+    restore = add("restore", "apply supported settings from a backup; preview with --dry-run")
+    restore.add_argument("file", type=Path, metavar="FILE")
 
     pt = add("port", "port forwarding rules")
     ps = pt.add_subparsers(dest="action", required=True, metavar="ACTION")
@@ -127,16 +135,21 @@ def emit(args, data, text: str) -> None:
     print(json.dumps(data, ensure_ascii=False, indent=2) if args.json else text)
 
 
-def confirm(args, what: str) -> bool:
-    if args.dry_run or args.yes:
+def confirm(args, router: Router, what: str) -> bool:
+    if args.dry_run:
         return True
-    if not sys.stdin.isatty():
-        raise IptimeError(f"refusing to {what} without --yes (no terminal to ask on); "
-                          "use --dry-run to see the request")
-    try:
-        return input(f"{what}? [y/N] ").strip().lower() in ("y", "yes")
-    except EOFError:
-        return False
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise IptimeError(f"refusing to {what} without --yes (no terminal to ask on); "
+                              "use --dry-run to see the request")
+        try:
+            if input(f"{what}? [y/N] ").strip().lower() not in ("y", "yes"):
+                return False
+        except EOFError:
+            return False
+    if router.legacy_ui:
+        raise IptimeError("writes are not supported on the experimental classic UI")
+    return True
 
 
 def rules_table(rules: list) -> str:
@@ -192,7 +205,7 @@ def cmd_clients(args, r: Router):
         return
     body = []
     for x in rows:
-        link = f"{x.where} {x.rssi} dBm" if x.link == "wireless" else f"{x.where} wired"
+        link = x.link if not x.where else (f"{x.where} {x.rssi} dBm" if x.link == "wireless" else f"{x.where} wired")
         lease = human_duration(x.lease_remaining) if x.lease_remaining is not None else ("static" if x.addressing == "static" else "")
         body.append([x.ip, x.mac, x.name, link, lease, "yes" if x.reserved else ""])
     print(table(["IP", "MAC", "NAME", "LINK", "LEASE LEFT", "RESERVED"], body))
@@ -219,8 +232,10 @@ def cmd_wifi(args, r: Router):
         head.append("PASSWORD")
     body = []
     for x in rows:
-        row = [x["bss"], x["ssid"], f"{x['band']} {x['mode']}/{x['width']}MHz", x["channel"], x["security"],
-               "yes" if x["running"] else "no", "yes" if x["hidden"] else "", x["clients"]]
+        radio = f"{x['band']} {x['mode']}/{x['width']}MHz" if x["width"] is not None else x["band"]
+        row = [x["bss"], x["ssid"], radio, x["channel"], x["security"],
+               "unknown" if x["running"] is None else "yes" if x["running"] else "no",
+               "yes" if x["hidden"] else "", x["clients"]]
         if args.show_secrets:
             row.append(x.get("password", ""))
         body.append(row)
@@ -237,20 +252,25 @@ def cmd_port(args, r: Router):
                     [[x.name, x.protocol, PortForward.span(x.external), x.target,
                       PortForward.span(x.internal), "yes" if x.active else "no"] for x in rules]))
     elif args.action == "add":
-        if not confirm(args, f"add port forward {args.name!r} {args.ext} -> {args.target}"):
+        if not confirm(args, r, f"add port forward {args.name!r} {args.ext} -> {args.target}"):
             return
+        history.record(r, "port add", {"ports": [args.name]})
         show_write(args, r.add_port_forward(args.name, args.target, args.proto, args.ext,
                                                args.internal, not args.disabled))
     elif args.action == "rm":
-        if not confirm(args, f"remove port forward {', '.join(args.names)}"):
+        if not confirm(args, r, f"remove port forward {', '.join(args.names)}"):
             return
+        history.record(r, "port rm", {"ports": args.names})
         show_write(args, r.del_port_forward(args.names))
 
 
 def cmd_dhcp(args, r: Router):
     if args.action == "list":
         reserved = {x.mac: x for x in r.reservations()}
-        leases = {x.mac: x for x in r.leases()}
+        legacy = r.legacy_ui
+        if legacy:
+            print("classic UI: showing reservations only; active DHCP leases are unavailable", file=sys.stderr)
+        leases = {} if legacy else {x.mac: x for x in r.leases()}
         rows = []
         for mac in sorted(set(reserved) | set(leases), key=lambda m: _ipkey((reserved.get(m) or leases[m]).ip)):
             res, lease = reserved.get(mac), leases.get(mac)
@@ -264,32 +284,40 @@ def cmd_dhcp(args, r: Router):
                     [[x["ip"], x["mac"], x["name"], x["state"],
                       human_duration(x["lease_remaining"]) if x["lease_remaining"] is not None else ""] for x in rows]))
     elif args.action == "reserve":
-        if not confirm(args, f"reserve {args.ip} for {normalize_mac(args.mac)}"):
+        if not confirm(args, r, f"reserve {args.ip} for {normalize_mac(args.mac)}"):
             return
+        history.record(r, "dhcp reserve", {"dhcp": [normalize_mac(args.mac)]})
         show_write(args, r.reserve(args.mac, args.ip, args.name))
     elif args.action == "unreserve":
-        if not confirm(args, f"remove the reservation of {normalize_mac(args.mac)}"):
+        if not confirm(args, r, f"remove the reservation of {normalize_mac(args.mac)}"):
             return
+        history.record(r, "dhcp unreserve", {"dhcp": [normalize_mac(args.mac)]})
         show_write(args, r.unreserve(args.mac))
 
 
 def cmd_remote_admin(args, r: Router):
     if args.state is None:
         c = r.remote_admin()
-        emit(args, c, pairs([
-            ("LAN admin", f"{c.get('mode')} port {c.get('http_port')}"),
-            ("Remote HTTP", f"{'on' if c.get('remotehttp_flag') else 'off'}, port {c.get('remotehttp_port')}"),
-            ("Remote HTTPS", f"{'on' if c.get('remotehttps_flag') else 'off'}, port {c.get('remotehttps_port')}")]))
+        def remote_status(scheme):
+            flag, port = c.get(f"remote{scheme}_flag"), c.get(f"remote{scheme}_port")
+            return "unknown" if flag is None else f"{'on' if flag else 'off'}, port {port}"
+
+        lan = f"{c['mode']} port {c.get('http_port')}" if c.get("mode") else "unknown"
+        emit(args, c, pairs([("LAN admin", lan), ("Remote HTTP", remote_status("http")),
+                            ("Remote HTTPS", remote_status("https"))]))
         return
     on = args.state == "on"
     if on:
         print("warning: this opens the router's admin page to the internet.", file=sys.stderr)
-    if not confirm(args, f"switch remote admin {args.state}"):
+    if not confirm(args, r, f"switch remote admin {args.state}"):
         return
+    history.record(r, "remote-admin " + args.state, {"remote-admin": None})
     show_write(args, r.set_remote_admin(on, args.port))
 
 
 def cmd_firmware(args, r: Router):
+    if args.action == "upgrade" and r.legacy_ui:
+        raise IptimeError("firmware upgrades are not supported on the experimental classic UI")
     fw = r.firmware()
     if args.action == "check":
         latest = fw.get("latest")
@@ -307,9 +335,10 @@ def cmd_firmware(args, r: Router):
             emit(args, {"upgraded": False, "from": fw.get("version"), "latest": fw.get("latest")},
                  f"firmware {fw.get('version')} is already the newest ({fw.get('latest')}); nothing to do")
         return
-    if not confirm(args, f"upgrade firmware {fw.get('version')} -> {fw.get('latest')} "
+    if not confirm(args, r, f"upgrade firmware {fw.get('version')} -> {fw.get('latest')} "
                          "(the router reboots; the network drops for a few minutes)"):
         return
+    history.record(r, "firmware upgrade", history.full_scope(), undoable=False)
     log = (lambda m: print(f"[{time.strftime('%H:%M:%S')}] {m}", file=sys.stderr, flush=True))
     res = r.upgrade_firmware(args.wait_timeout, args.poll, progress=None if args.json else log)
     if res.get("dry_run"):
@@ -330,8 +359,9 @@ def cmd_firmware(args, r: Router):
 
 
 def cmd_reboot(args, r: Router):
-    if not confirm(args, "reboot the router now"):
+    if not confirm(args, r, "reboot the router now"):
         return
+    history.record(r, "reboot", {}, undoable=False)
     show_write(args, r.reboot())
 
 
@@ -345,8 +375,11 @@ def cmd_call(args, r: Router):
     kind = classify(args.method, params)
     if kind in ("write", "danger") and not (args.write or args.dry_run):
         raise IptimeError(f"{args.method} is not a read ({kind}); add --write to send it, or --dry-run to see the request")
-    if kind in ("write", "danger") and not confirm(args, f"send {args.method}"):
+    if kind in ("write", "danger") and not confirm(args, r, f"send {args.method}"):
         return
+    if kind in ("write", "danger"):
+        scope, undoable = history.raw_scope(args.method, params)
+        history.record(r, "call", scope, undoable=undoable)
     resp = r.call_raw(args.method, params)
     if resp.get("dry_run"):
         show_write(args, resp)
@@ -372,8 +405,57 @@ def cmd_methods(args):
                 [[x["method"], x["kind"], x["status"], x["firmware"], x["note"]] for x in rows]))
 
 
+def cmd_checkup(args, router):
+    data, korean = checkup.findings(router)
+    emit(args, data, checkup.render(data, korean))
+
+
+def cmd_history(args, host):
+    rows = [{"id": x["id"], "timestamp": x["timestamp"], "operation": x["operation"],
+             "undoable": x["undoable"], "captured": list(x["settings"]), "unavailable": x["unavailable"]}
+            for x in history.entries(host)]
+    emit(args, rows, table(["ID", "ATTEMPTED CHANGE", "AUTO UNDO"],
+                           [[x["id"], x["operation"], "yes" if x["undoable"] else "no"] for x in rows])
+         if rows else "No recorded writes for this router address.")
+
+
+def cmd_backup(args, router):
+    data = history.snapshot(router, "backup", history.full_scope(), undoable=False)
+    print(json.dumps(data, ensure_ascii=False, indent=2))
+
+
+def cmd_restore(args, router):
+    undo = args.command == "undo"
+    data = history.select(router.base, args.to) if undo else history.read_json(args.file)
+    scope, requests = history.apply_plan(router, data, undo=undo)
+    skipped = [] if undo else [g for g in history.READS if g not in data["settings"] or g not in history.RESTORABLE]
+    if args.dry_run:
+        preview = [router.call_raw(m, p)["would_send"] for m, p in requests]
+        lines = ["dry run, no settings changed:"]
+        lines.extend(f"POST {x['POST']}\n{json.dumps(x['body'], ensure_ascii=False)}" for x in preview)
+        if not preview:
+            lines.append("No changes to apply.")
+        if skipped:
+            lines.append("Not restored: " + ", ".join(skipped))
+        emit(args, {"dry_run": True, "would_send": preview, "not_restored": skipped}, "\n".join(lines))
+    elif not requests:
+        emit(args, {"ok": True, "applied": 0, "not_restored": skipped}, "No changes to apply." +
+             (" Not restored: " + ", ".join(skipped) if skipped else ""))
+    elif confirm(args, router, f"{args.command} {len(requests)} request(s) affecting {', '.join(scope)} (preview with --dry-run)"):
+        entry_id = history.record(router, args.command, scope)
+        try:
+            for method, params in requests:
+                router.call(method, params)
+        except IptimeError as exc:
+            raise IptimeError(f"{exc}; some changes may have applied. Check the state and preview undo --to {entry_id} --dry-run") from exc
+        emit(args, {"ok": True, "applied": len(requests), "history_id": entry_id, "not_restored": skipped},
+             f"Sent {len(requests)} request(s). Pre-change snapshot: {entry_id}." +
+             (" Not restored: " + ", ".join(skipped) if skipped else ""))
+
+
 HANDLERS = {"info": cmd_info, "clients": cmd_clients, "wan": cmd_wan, "wifi": cmd_wifi, "port": cmd_port,
-            "dhcp": cmd_dhcp, "firmware": cmd_firmware, "remote-admin": cmd_remote_admin, "reboot": cmd_reboot, "call": cmd_call}
+            "dhcp": cmd_dhcp, "firmware": cmd_firmware, "remote-admin": cmd_remote_admin, "reboot": cmd_reboot,
+            "call": cmd_call, "checkup": cmd_checkup, "backup": cmd_backup, "restore": cmd_restore, "undo": cmd_restore}
 
 
 def main(argv=None) -> int:
@@ -382,12 +464,17 @@ def main(argv=None) -> int:
         if args.command == "methods":
             cmd_methods(args)
             return 0
-        s = config.resolve(args.host, args.user, args.config)
+        s = config.resolve(args.host, args.user, args.config, prompt=args.command != "history")
+        if args.command == "history":
+            cmd_history(args, s.host)
+            return 0
         with Router(s.host, s.user, s.password, timeout=args.timeout, verify_tls=not args.insecure,
                     dry_run=args.dry_run) as router:
+            if args.command in ("checkup", "backup", "restore", "undo") and router.legacy_ui:
+                raise IptimeError(f"{args.command} requires the new admin UI")
             HANDLERS[args.command](args, router)
         return 0
-    except IptimeError as exc:
+    except (IptimeError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     except json.JSONDecodeError as exc:

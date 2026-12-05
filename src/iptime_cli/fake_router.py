@@ -4,8 +4,8 @@
     IPTIME_PASSWORD=secret iptime --host 127.0.0.1:8080 clients
 
 Not a router: it only knows the methods the CLI uses.  Login is ``admin`` / ``secret``.
-Modes for testing error paths: ``--old-ui`` (no /ui/ page), ``--captcha`` (every login asks for a
-captcha), ``--lockout`` (every login is blocked).  Writes change the in-memory data only.
+Use ``--old-ui`` for the classic login and read-only IUX endpoints. ``--captcha`` enables a
+CAPTCHA; ``--lockout`` refuses login. New-UI writes only change in-memory data.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import json
 import secrets
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 PASSWORD = "secret"
 
@@ -43,6 +44,11 @@ def fresh_state() -> dict:
                   "src": {"start": 40001}, "dst": {"start": 40001}}],
         "http": {"mode": "HTTP", "http_port": 80, "remotehttp_flag": False, "remotehttp_port": 8080,
                  "https_port": 443, "remotehttps_flag": False, "remotehttps_port": 8443},
+        "auth": {"default_password": False, "weak_password": False},
+        "upnp_enabled": False,
+        "wps": [{"band": "2g", "enable": False}, {"band": "5g", "enable": False}],
+        "wifi": [{"bss": "2g.1", "enable": True, "ssid": "example-2.4G", "hide": False, "authenc": "wpa2psk_aes", "password": "example-wifi-key"},
+                 {"bss": "5g.1", "enable": True, "ssid": "example-5G", "hide": False, "authenc": "wpa2psk_aes", "password": "example-wifi-key"}],
         "rebooted": False,
         "fw": "16.000", "up_stage": None, "down_until": 0.0, "outage": 3.0, "drop_sessions": False,
     }
@@ -82,17 +88,101 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self._down():
             return
-        if self.path.startswith("/ui") and not self.server.old_ui:
+        if self.server.old_ui:
+            return self._classic_get()
+        if self.path.startswith("/ui"):
             self._send(200, b"<html><script src='flutter_bootstrap.js'></script></html>", "text/html")
         else:
-            self._send(404 if self.server.old_ui and self.path.startswith("/ui") else 200,
-                       b"<html>old ipTIME login page</html>", "text/html")
+            self._send(404, b"not found", "text/plain")
+
+    def _classic_get(self):
+        url = urlsplit(self.path)
+        query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        sid = self.headers.get("Cookie", "").removeprefix("efm_session_id=")
+        srv = self.server
+        if url.path == "/":
+            return self._send(200, b'<meta http-equiv=refresh content="0; URL=login/login.cgi">', "text/html")
+        if url.path == "/sess-bin/login_session.cgi":
+            if query.get("logout") == "1":
+                srv.sessions.discard(sid)
+            page = ('<form method=post action="/sess-bin/login_handler.cgi">'
+                    f'<input type=hidden name="captcha_on" value={int(srv.captcha)}>'
+                    '<input type=hidden name=captcha_file><input name=username>'
+                    '<input name=passwd type=password><input name=captcha_code></form>')
+            return self._send(200, page.encode(), "text/html")
+        if url.path not in ("/version", "/build_date", "/cgi/iux_get.cgi"):
+            return self._send(404, b"not found", "text/plain")
+        if sid not in srv.sessions:
+            return self._send(200, b'<script>location="/m_login.cgi"; //session_timeout\n</script>', "text/html")
+        if url.path == "/version":
+            return self._send(200, b"12.180\n", "text/plain")
+        if url.path == "/build_date":
+            return self._send(200, b"2026.01.01 00:00:00\n", "text/plain")
+        srv.calls.append(query)
+        result = self.classic_read(srv.state, query)
+        if result is None:
+            return self._send(404, b"unknown classic CGI query", "text/plain")
+        self._send(200, result)
+
+    @staticmethod
+    def classic_read(st, query):
+        route = tuple(query.get(k) for k in ("tmenu", "smenu", "act"))
+        if route == ("firmware", "sysinfo", None):
+            return {"productname": "ipTIME FAKE-CLASSIC", "firmversion": "12.180", "connectinfo": [
+                {"wanname": "wan1", "wantype": "dynamic", "wanstatus": "CONNECTED", "ipaddr": "203.0.113.7"}]}
+        if route == ("sysconf", "info", "status"):
+            return {"extra": {"version": "12.180", "time": "93784"},
+                    "internal": {"sip": "192.168.0.2", "eip": "192.168.0.254"},
+                    "wireless": [{"ssid": "example-2.4G", "mhzstr": "2.4 GHz", "wpapsk": "example-wifi-key",
+                                  "mode": "D_STARTED_STATUS.D_SYSTEM_INFO_WIRELESS_ENC_ENABLE."}]}
+        if route == ("netinfo", "laninfo", "config"):
+            return {"laninfo": {"ip": "192.168.0.1", "netmask": "255.255.255.0"}}
+        if route == ("netinfo", "laninfo", "status"):
+            rows = [{"hwaddr": s["mac"], "ipaddr": s["info"]["ip"], "hostname": s["info"]["name"],
+                     "dynamic": "1" if s["info"]["type"] == "dhcp" else "0",
+                     "connect_type": "S_WIRE" if s["connection"]["type"] == "wired" else "S_WIRELESS"}
+                    for s in st["stations"]]
+            return {"addlist": rows + [{"": ""}]}
+        if route == ("netinfo", "dhcpd", "data"):
+            return {"dellease": [{"hwaddr": r["mac"], "ipaddr": r["ip"], "hostname": r["desc"]}
+                                 for r in st["reserved"]] + [{"": ""}]}
+        if route == ("natrouterconf", "portforward", "config"):
+            cat = query.get("category")
+            if cat not in ("portforward", "upnp"):
+                return None
+            rules = [{"name": r["name"], "ip": r["target"], "protocol": r["protocol"],
+                      "disabled": "0" if r["active"] else "1", "fixed": "0",
+                      "extsport": str(r["src"]["start"]), "exteport": str(r["src"].get("end", "")),
+                      "intsport": str(r["dst"]["start"]), "inteport": str(r["dst"].get("end", ""))}
+                     for r in st["forwards" if cat == "portforward" else "upnp"]]
+            return {"pf_rules" if cat == "portforward" else "upnp_rules": rules + [{"": ""}]}
+        if route == ("firewallconf", "accesslist", "config"):
+            return {"remote": {"remoteflag": "0", "remoteport": "8080"}}
+        return None
+
+    def _classic_post(self):
+        if self.path != "/sess-bin/login_handler.cgi":
+            return self._send(405, b"classic fake only accepts the login form", "text/plain")
+        srv = self.server
+        form = parse_qs(self.rfile.read(int(self.headers.get("Content-Length", 0))).decode(), keep_blank_values=True)
+        srv.login_attempts += 1
+        if (srv.captcha or srv.lockout or form.get("captcha_on") != ["0"]
+                or form.get("username") != ["admin"] or form.get("passwd") != [PASSWORD]):
+            return self._send(200, b'<script>location="/sess-bin/login_session.cgi?noauto=1";</script>', "text/html")
+        sid = secrets.token_hex(8)
+        srv.sessions.add(sid)
+        page = ('<form method=GET action="login.cgi"></form><script>'
+                'function setCookie(id) {document.cookie="efm_session_id="+id+"; path=/";}'
+                f"setCookie('{sid}');document.form.submit();</script>")
+        return self._send(200, page.encode(), "text/html")
 
     def do_POST(self):
         if self._down():
             return
-        if self.server.old_ui or self.path != "/cgi/service.cgi":
-            return self._send(200, b"<html>old ipTIME login page</html>", "text/html")
+        if self.server.old_ui:
+            return self._classic_post()
+        if self.path != "/cgi/service.cgi":
+            return self._send(404, b"not found", "text/plain")
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
         host = self.headers.get("Host", "")
         if self.headers.get("Origin") != f"http://{host}":
@@ -127,6 +217,8 @@ class Handler(BaseHTTPRequestHandler):
     def dispatch(st, method, params):
         if method == "session/info":
             return ok({"type": "session", "ip": "192.168.0.50", "location": "lan", "mac": "AA:BB:CC:00:00:50", "timeout": 1800, "level": "auth"})
+        if method == "admin/auth/info":
+            return ok(st["auth"])
         if method == "product/info":
             return ok({"name": "ipTIME FAKE-1000", "id": "fake1000", "company": "EFM Networks", "type": "wireless_router",
                        "mac": "AA:BB:CC:00:10:01", "version": "16.00.0", "wan_mac": "AA:BB:CC:00:10:02", "vendor": "efm"})
@@ -193,8 +285,13 @@ class Handler(BaseHTTPRequestHandler):
         if method == "wireless/bss/info":
             return ok([{"bss": "2g.1", "run": True}, {"bss": "5g.1", "run": True}])
         if method == "wireless/bss/show":
-            return ok([{"bss": "2g.1", "enable": True, "ssid": "example-2.4G", "hide": False, "authenc": "wpa2psk_aes", "password": "example-wifi-key"},
-                       {"bss": "5g.1", "enable": True, "ssid": "example-5G", "hide": False, "authenc": "wpa2psk_aes", "password": "example-wifi-key"}])
+            return ok(st["wifi"])
+        if method == "wireless/wps/info":
+            return ok(st["wps"])
+        if method == "upnp/config":
+            if params is not None:
+                st["upnp_enabled"] = params["enable"]
+            return ok({"enable": st["upnp_enabled"]})
         if method == "portforward/get":
             return ok(st["forwards"] if params == "user" else st["upnp"])
         if method == "portforward/add":
@@ -228,6 +325,7 @@ class FakeServer(ThreadingHTTPServer):
         super().__init__(addr, Handler)
         self.old_ui, self.captcha, self.lockout = old_ui, captcha, lockout
         self.state, self.sessions, self.calls = fresh_state(), set(), []
+        self.login_attempts = 0
 
     def snapshot(self) -> dict:
         return copy.deepcopy(self.state)
@@ -236,7 +334,7 @@ class FakeServer(ThreadingHTTPServer):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--old-ui", action="store_true")
+    ap.add_argument("--old-ui", action="store_true", help="serve the classic login and read-only IUX routes")
     ap.add_argument("--captcha", action="store_true")
     ap.add_argument("--lockout", action="store_true")
     ap.add_argument("--upgrade-outage", type=float, default=3.0, help="seconds the router is unreachable after flashing")
