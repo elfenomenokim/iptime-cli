@@ -3,6 +3,23 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses `MAJOR.MINOR.PATCH`.
 
+## [0.3.0] - 2026-12-05
+
+### Fixed
+
+- Read the 16.x admin-account changed flag, per-band WPS pairing status and boolean UPnP state.
+  Preview the actual UI requests for stopping active WPS pairing and disabling UPnP.
+  Undo supports the boolean UPnP setter and enable-only Wi-Fi writes. Active WPS pairing cannot be undone.
+
+### Added
+
+- A dependency-free local MCP server (`iptime mcp`) for reads and selected reversible changes.
+  Writes take a matching preview followed by explicit confirmation.
+- `iptime open-port NAME --device NAME-OR-IP --port N` previews and opens a TCP port, reserving a
+  dynamic client's IP if needed. Both changes share one undo entry.
+- `iptime guest-wifi on|off` previews and toggles configured guest networks on an active EasyMesh
+  controller. Undo remembers the enable flags without storing Wi-Fi passwords.
+
 ## [0.2.0] - 2026-12-05
 
 ### Added

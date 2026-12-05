@@ -28,7 +28,14 @@ def fresh_state() -> dict:
         ("AA:BB:CC:00:00:04", "192.168.0.21", "phone", "wireless", {"bss": "5g.1", "duration": 1200, "rssi": -61, "normal_power": 100, "down_speed": 433, "up_speed": 390, "down_bytes": 31457280, "up_bytes": 5242880}, "dhcp"),
         ("AA:BB:CC:00:00:05", "192.168.0.30", "smart-plug", "wireless", {"bss": "2g.1", "duration": 86400, "rssi": -70, "normal_power": 100, "down_speed": 72, "up_speed": 72, "down_bytes": 1048576, "up_bytes": 524288}, "dhcp"),
     ]
+    mesh_wifi = [{"type": "main", "enable": True, "hide": False, "access": "all",
+                  "authenc": "wpa2psk_aes", "ssid": "example-mesh", "password": "example-mesh-key"},
+                 {"type": "guest", "enable": False, "hide": False, "access": "internet",
+                  "authenc": "wpa2psk_aes", "ssid": "example-guest", "password": "example-guest-key"}]
     return {
+        "mesh": {"global": {"enable": False, "role": "agent"}, "wifi_all": copy.deepcopy(mesh_wifi),
+                 "wifi_band": [{"band": band, "enable": True, "separated": False, "bss": copy.deepcopy(mesh_wifi)}
+                               for band in ("2g", "5g")]},
         "stations": [{"mac": m, "info": {"ip": ip, "type": t, "name": n, "product_id": "", "product_name": "", "ptype": "normal", "icon": ""},
                       "connection": {"type": k, "upstream_mac": "AA:BB:CC:00:10:01", k: d}} for m, ip, n, k, d, t in stations],
         "leases": [{"mac": "AA:BB:CC:00:00:02", "ip": "192.168.0.11", "remaining": 80000, "desc": "nas"},
@@ -44,9 +51,9 @@ def fresh_state() -> dict:
                   "src": {"start": 40001}, "dst": {"start": 40001}}],
         "http": {"mode": "HTTP", "http_port": 80, "remotehttp_flag": False, "remotehttp_port": 8080,
                  "https_port": 443, "remotehttps_flag": False, "remotehttps_port": 8443},
-        "auth": {"default_password": False, "weak_password": False},
+        "admin_changed": True,
         "upnp_enabled": False,
-        "wps": [{"band": "2g", "enable": False}, {"band": "5g", "enable": False}],
+        "wps": [{"band": band, "mode": "ap", "status": "stop", "timeout": 0} for band in ("2g", "5g")],
         "wifi": [{"bss": "2g.1", "enable": True, "ssid": "example-2.4G", "hide": False, "authenc": "wpa2psk_aes", "password": "example-wifi-key"},
                  {"bss": "5g.1", "enable": True, "ssid": "example-5G", "hide": False, "authenc": "wpa2psk_aes", "password": "example-wifi-key"}],
         "rebooted": False,
@@ -218,7 +225,9 @@ class Handler(BaseHTTPRequestHandler):
         if method == "session/info":
             return ok({"type": "session", "ip": "192.168.0.50", "location": "lan", "mac": "AA:BB:CC:00:00:50", "timeout": 1800, "level": "auth"})
         if method == "admin/auth/info":
-            return ok(st["auth"])
+            return ok({"auth": "session", "timeout": 1800, "captcha": {"use": "off", "tolerance": 3}})
+        if method == "admin/changed":
+            return ok(st["admin_changed"])
         if method == "product/info":
             return ok({"name": "ipTIME FAKE-1000", "id": "fake1000", "company": "EFM Networks", "type": "wireless_router",
                        "mac": "AA:BB:CC:00:10:01", "version": "16.00.0", "wan_mac": "AA:BB:CC:00:10:02", "vendor": "efm"})
@@ -283,15 +292,49 @@ class Handler(BaseHTTPRequestHandler):
         if method == "wireless/band/info":
             return ok([{"band": "2g", "activated": True, "channel": "6"}, {"band": "5g", "activated": True, "channel": "36"}])
         if method == "wireless/bss/info":
-            return ok([{"bss": "2g.1", "run": True}, {"bss": "5g.1", "run": True}])
+            return ok([{"bss": x["bss"], "run": x["enable"]} for x in st["wifi"]])
+        if method == "easymesh/config":
+            mesh = st["mesh"]
+            if params is None:
+                return ok(mesh)
+            if mesh["global"] != {"enable": True, "role": "controller"} or not isinstance(params, dict):
+                return err(-32602, "Not an active controller")
+            if set(params) == {"global", "wifi_all"} and params["global"] == {"enable": True}:
+                mesh["wifi_all"] = params["wifi_all"]
+                return ok("done")
+            if set(params) == {"wifi_band"} and len(params["wifi_band"]) == 1:
+                update, = params["wifi_band"]
+                for row in mesh["wifi_band"]:
+                    if row["band"] == update.get("band") and set(row) == set(update):
+                        row.update(update)
+                        return ok("done")
+            return err(-32602, "Invalid EasyMesh parameters")
         if method == "wireless/bss/show":
             return ok(st["wifi"])
+        if method == "wireless/bss/set":
+            if not isinstance(params, dict) or set(params) != {"bss", "enable", "commit"} or (
+                    type(params["enable"]) is not bool or params["commit"] is not True):
+                return err(-32602, "Invalid parameters")
+            for row in st["wifi"]:
+                if row["bss"] == params["bss"]:
+                    row["enable"] = params["enable"]
+                    return ok("done")
+            return err(-32602, "Unknown BSS")
         if method == "wireless/wps/info":
             return ok(st["wps"])
+        if method == "wireless/wps/stop":
+            for row in st["wps"]:
+                if row["band"] == params:
+                    row.update(status="stop", timeout=0)
+                    return ok("done")
+            return err(-32602, "Unknown band")
         if method == "upnp/config":
-            if params is not None:
-                st["upnp_enabled"] = params["enable"]
-            return ok({"enable": st["upnp_enabled"]})
+            if params is None:
+                return ok(st["upnp_enabled"])
+            if type(params) is not bool:
+                return err(-32602, "Expected a boolean")
+            st["upnp_enabled"] = params
+            return ok("done")
         if method == "portforward/get":
             return ok(st["forwards"] if params == "user" else st["upnp"])
         if method == "portforward/add":

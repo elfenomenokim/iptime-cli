@@ -82,6 +82,9 @@ POST http://127.0.0.1:18180/cgi/service.cgi
 | `iptime info`, `clients`, `wan`, `wifi` | 공유기와 연결 상태 |
 | `iptime dhcp list`, `port list` | 임대, 고정 할당, 포트포워딩 규칙 |
 | `iptime dhcp reserve`, `port add`, `port rm` | DHCP·포트포워딩 설정 |
+| `iptime open-port NAME --device NAME-OR-IP --port N` | 접속 기기로 같은 TCP 포트를 전달. DHCP 주소라면 필요할 때 고정 |
+| `iptime guest-wifi on\|off` | 작동 중인 EasyMesh 컨트롤러에서 설정된 게스트 와이파이 켜기·끄기 |
+| `iptime mcp` | MCP 클라이언트용 로컬 stdio 서버 |
 | `iptime remote-admin`, `firmware check` | 원격 관리와 펌웨어 상태 |
 | `iptime checkup` | 설정 변경 없이 보안 점검과 조치 안내. `LANG`이 `ko`로 시작하면 한국어로 표시 |
 | `iptime history`, `iptime undo [--to ID] --dry-run` | 변경 시도 이력 조회와 되돌리기 미리 보기 |
@@ -92,7 +95,7 @@ POST http://127.0.0.1:18180/cgi/service.cgi
 
 ## 설정을 바꾸기 전에
 
-`iptime checkup`부터 실행하세요. 공유기가 정보를 주지 않는 항목은 따로 표시합니다. 명령으로 조치할 수 있으면 미리 보기 명령을 보여 줍니다. 나머지는 공유기 관리 화면에서 바꾸세요. 실제 변경 전에 미리 보기를 사용자에게 보여 주세요.
+`iptime checkup`부터 실행하세요. 공유기가 정보를 주지 않는 항목은 따로 표시합니다. 관리자 계정은 초기 설정인지 확인하며 비밀번호 강도를 검사하지 않습니다. WPS는 지금 연결 대기 중인지 확인합니다. 명령으로 조치할 수 있으면 미리 보기 명령을 보여 줍니다. 나머지는 공유기 관리 화면에서 바꾸세요. 실제 변경 전에 미리 보기를 사용자에게 보여 주세요.
 
 ```console
 $ iptime backup > router-backup.json
@@ -103,7 +106,36 @@ $ iptime restore router-backup.json --dry-run
 
 변경 전에 `~/.local/state/iptime-cli/history/`(또는 `$XDG_STATE_HOME` 아래)에 시간과 설정을 JSON으로 저장합니다. 저장하지 못하면 공유기 설정을 바꾸지 않습니다. 미리 보기만 하면 이력이 남지 않습니다. 이력에는 실패한 요청도 **변경 시도**로 남습니다. `undo --to ID`는 해당 시도 직전의 설정으로 되돌립니다. ID가 없으면 이 공유기 주소의 마지막 시도를 선택합니다. `undo`와 `restore`도 실제 실행 전에 확인이 필요합니다.
 
-사용자가 만든 포트포워딩 규칙, DHCP 고정 할당, 원격 관리, UPnP 설정을 되돌릴 수 있습니다. 백업에서 복원하면 이 항목들을 **교체**하므로 백업에 없는 항목은 삭제합니다. 와이파이, WPS, DHCP 서버 설정은 읽을 수 있을 때 저장하지만 복원하지 않습니다. 비밀번호와 제조사 전용 백업 데이터는 저장하지 않습니다. 펌웨어 업데이트, 재부팅, 지원하지 않는 API 변경은 자동으로 되돌릴 수 없습니다. 백업에는 내부 네트워크 설정이 있으므로 로컬에 보관하세요.
+포트포워딩·DHCP 고정 할당·원격 관리·UPnP 설정과 와이파이 켜기·끄기를 되돌릴 수 있습니다. 백업 복원은 포트포워딩, DHCP 고정 할당, 원격 관리, UPnP를 **교체**합니다. 백업에 없는 규칙과 고정 할당은 삭제합니다. 와이파이, WPS, DHCP 서버 설정은 읽을 수 있을 때 백업에 포함하지만 그 파일로 복원하지 않습니다. 비밀번호와 제조사 전용 백업 데이터는 저장하지 않습니다. WPS 연결 중지, 펌웨어 업데이트, 재부팅, 지원하지 않는 API 변경은 자동으로 되돌릴 수 없습니다. 백업에는 내부 네트워크 설정이 있으므로 로컬에 보관하세요.
+
+### 자주 쓰는 변경
+
+```console
+$ iptime open-port "Game server" --device desktop --port 25565 --dry-run
+$ iptime guest-wifi off --dry-run
+```
+
+`open-port`는 접속 기기의 IP나 이름을 찾아 외부 TCP 포트를 그 기기의 같은 포트로 전달합니다. 이름은 대소문자를 구분하지 않습니다. DHCP 기기의 IP가 고정되지 않았다면 먼저 현재 주소를 고정합니다. 두 변경은 하나의 이력으로 되돌릴 수 있습니다. 포트 규칙 추가에 실패해도 주소는 이미 고정됐을 수 있습니다. 오류에 표시된 이력 ID로 확인하세요.
+
+`guest-wifi`는 EasyMesh 공통 와이파이 설정과 별도로 설정한 활성 대역에서 게스트 네트워크를 켜거나 끕니다. 게스트 네트워크를 새로 만들거나 EasyMesh 자체를 켜지는 않습니다. 단독 공유기와 EasyMesh 에이전트에서는 지원하지 않습니다. 미리 보기에는 비밀번호가 나오지 않습니다.
+
+### Claude Desktop·Claude Code 연결 (MCP)
+
+CLI를 설치하고 공유기 접속 정보를 로컬 설정 파일(`~/.config/iptime-cli/config`, macOS·Linux에서는 권한 600)에 저장하세요. 앱이 셸의 PATH를 읽지 못할 수 있으므로 `command -v iptime`으로 실행 파일의 절대 경로를 확인하세요.
+
+Claude Desktop에서 Settings → Developer → Edit Config를 열어 `claude_desktop_config.json`에 다음 서버를 추가한 뒤 앱을 다시 시작하세요.
+
+```json
+{
+  "mcpServers": {
+    "iptime": {"command": "/absolute/path/to/iptime", "args": ["mcp"]}
+  }
+}
+```
+
+Claude Code에서는 `claude mcp add --transport stdio iptime -- /absolute/path/to/iptime mcp`를 실행하세요.
+
+조회 도구는 `info`, `clients`, `checkup`, `port_list`, `history`입니다. 변경 도구는 `port_add`, `port_remove`, `dhcp_reserve`, `dhcp_unreserve`, `upnp_set`, `undo`입니다. 변경 도구는 처음에 미리 보기만 반환합니다. 미리 보기를 사용자에게 보여 주고 동의를 받은 뒤, 같은 인수에 `confirm: true`를 추가해 호출하세요. 서버는 미리 보기와 요청이 일치하는지 다시 확인하고 CLI와 같은 이력과 되돌리기를 사용합니다.
 
 ## 지원 범위
 

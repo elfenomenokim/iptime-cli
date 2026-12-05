@@ -38,9 +38,9 @@ Goal: the user can run `iptime info` against their own ipTIME router. Run these 
 
 ## When to use it
 
-Use it for: who is connected, which IP a device has, reserving a DHCP address, opening or closing a port forward, checking Wi-Fi/WAN/firmware, switching remote (WAN) admin off.
+Use it for connected devices, DHCP reservations, port forwards, Wi-Fi/WAN/firmware reads, remote-admin settings, and toggling already configured guest Wi-Fi on an active EasyMesh controller.
 
-Do not use it for another brand or to change Wi-Fi settings. On the classic UI, do not attempt writes or assume IUX support based on the firmware number.
+Do not use it for another brand or to change Wi-Fi credentials. On the classic UI, do not attempt writes or assume IUX support based on the firmware number.
 
 ## Use
 
@@ -56,9 +56,18 @@ $ iptime call <method> [params-json]
 
 Every read command takes `--json` and prints one JSON value. On failure the exit code is 1 and stderr has `error: ...`.
 
+## Local MCP
+
+Run `iptime mcp` over stdio; it accepts the same local credential config as the CLI. Claude Code:
+`claude mcp add --transport stdio iptime -- /absolute/path/to/iptime mcp`. For Claude Desktop,
+use that executable as `command` and `["mcp"]` as `args` under `mcpServers.iptime` and restart Desktop.
+Preview a write tool with `confirm` omitted. Show the preview to the user, get explicit approval,
+then repeat with the same arguments and `confirm: true`. CLI and MCP share history and undo.
+
 ## Writes: always dry-run first
 
-`port add|rm`, `dhcp reserve|unreserve`, `remote-admin on|off`, `firmware upgrade`, `reboot`, `undo`, `restore`, and `call` of any method that is not a read change the real router.
+`port add|rm`, `open-port`, `dhcp reserve|unreserve`, `guest-wifi on|off`, `remote-admin on|off`,
+`firmware upgrade`, `reboot`, `undo`, `restore`, and non-read `call` methods change router settings.
 
 1. Run the command with `--dry-run` and read the printed request.
 2. Show it to the user and get a yes for that exact change.

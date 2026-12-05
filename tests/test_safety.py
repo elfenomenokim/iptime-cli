@@ -74,7 +74,7 @@ class TestSafety(unittest.TestCase):
         self.assertNotIn("example-wifi-key", out)
         backup = self.home / "backup.json"
         backup.write_text(out, encoding="utf-8")
-        self.run_iptime("call", "upnp/config", '{"enable":true}', "--write", "--yes")
+        self.run_iptime("call", "upnp/config", "true", "--write", "--yes")
         self.assertTrue(self.server.state["upnp_enabled"])
         self.run_iptime("undo", "--yes")
         self.assertFalse(self.server.state["upnp_enabled"])
@@ -92,6 +92,72 @@ class TestSafety(unittest.TestCase):
         _, stderr = self.run_iptime("restore", str(backup), "--yes", expected=1)
         self.assertIn("different router", stderr)
 
+    def test_open_port_reserves_dynamic_client_and_undoes_both(self):
+        argv = ("open-port", "Example service", "--device", "LAPTOP", "--port", "18080")
+        before = self.server.snapshot()
+        preview = json.loads(self.run_iptime(*argv, "--dry-run", "--json")[0])
+        self.assertEqual([x["body"]["method"] for x in preview["would_send"]],
+                         ["dhcpd/reservedaddr/add", "portforward/add"])
+        self.assertEqual(preview["would_send"][0]["body"]["params"]["ip"], "192.168.0.20")
+        self.assertEqual(self.server.state, before)
+        self.assertEqual(self.recent(), [])
+        self.run_iptime(*argv, expected=1)
+        self.assertEqual(self.server.state, before)
+        self.run_iptime(*argv, "--yes")
+        self.assertEqual(self.server.state["reserved"][-1]["ip"], "192.168.0.20")
+        self.assertEqual(self.server.state["forwards"][-1]["target"], "192.168.0.20")
+        self.assertEqual(self.recent()[0]["captured"], ["ports", "dhcp"])
+        self.run_iptime("undo", "--yes")
+        self.assertEqual(self.server.state, before)
+
+    def test_open_port_rejects_ambiguous_names_and_does_not_reserve_static_ip(self):
+        state = self.server.state
+        state["stations"][0]["info"]["name"] = "laptop"
+        _, err = self.run_iptime("open-port", "Example", "--device", "laptop", "--port", "8080", "--yes", expected=1)
+        self.assertIn("ambiguous", err)
+        out, _ = self.run_iptime("open-port", "Example", "--device", "192.168.0.10", "--port", "8080", "--dry-run", "--json")
+        self.assertEqual([x["body"]["method"] for x in json.loads(out)["would_send"]], ["portforward/add"])
+        self.assertEqual(self.recent(), [])
+
+    def test_wps_stop_is_not_undoable_and_wifi_enable_is(self):
+        self.server.state["wps"][0].update(status="run", timeout=60)
+        self.run_iptime("call", "wireless/wps/stop", "2g", "--write", "--yes")
+        self.assertEqual(self.server.state["wps"][0]["status"], "stop")
+        self.assertFalse(self.recent()[0]["undoable"])
+        self.run_iptime("call", "wireless/bss/set", '{"bss":"2g.1","enable":false,"commit":true}', "--write", "--yes")
+        self.server.state["wifi"][0]["ssid"] = "Changed independently"
+        self.server.state["wifi"][1]["enable"] = False
+        self.run_iptime("undo", "--yes")
+        first, second = self.server.state["wifi"]
+        self.assertEqual((first["enable"], first["ssid"], second["enable"]), (True, "Changed independently", False))
+
+    def test_guest_wifi_checks_role_masks_passphrases_and_undoes_only_guest_flags(self):
+        mesh = self.server.state["mesh"]
+        _, stderr = self.run_iptime("guest-wifi", "on", "--dry-run", expected=1)
+        self.assertIn("active EasyMesh controller", stderr)
+        mesh["global"].update(enable=True, role="controller")
+        mesh["wifi_band"][1]["separated"] = True
+        before = self.server.snapshot()
+        out, _ = self.run_iptime("guest-wifi", "on", "--dry-run", "--json", "--show-secrets")
+        self.assertNotIn("example-guest-key", out)
+        self.assertNotIn("example-mesh-key", out)
+        self.assertEqual(len(json.loads(out)["would_send"]), 2)
+        self.assertEqual(self.server.state, before)
+        self.run_iptime("guest-wifi", "on", "--yes")
+        self.assertTrue(mesh["wifi_all"][1]["enable"])
+        self.assertTrue(mesh["wifi_band"][1]["bss"][1]["enable"])
+        self.assertFalse(mesh["wifi_band"][0]["bss"][1]["enable"])
+        entry = self.recent()[0]
+        doc = json.loads((self.home / "iptime-cli/history" / (entry["id"] + ".json")).read_text())
+        self.assertEqual(doc["settings"], {"guest-wifi": {"all": False, "5g": False}})
+        mesh["wifi_all"][0]["password"] = "changed-outside-iptime"
+        out, _ = self.run_iptime("undo", "--dry-run", "--json")
+        self.assertNotIn("changed-outside-iptime", out)
+        self.run_iptime("undo", "--yes")
+        self.assertFalse(mesh["wifi_all"][1]["enable"])
+        self.assertFalse(mesh["wifi_band"][1]["bss"][1]["enable"])
+        self.assertEqual(mesh["wifi_all"][0]["password"], "changed-outside-iptime")
+
     def test_write_requires_saved_snapshot(self):
         with mock.patch("iptime_cli.history.write_json", side_effect=OSError("disk full")):
             _, stderr = self.run_iptime("remote-admin", "on", "--yes", expected=1)
@@ -103,11 +169,11 @@ class TestSafety(unittest.TestCase):
 
     def test_checkup_is_read_only_and_speaks_korean(self):
         state = self.server.state
-        state["auth"]["default_password"] = True
+        state["admin_changed"] = False
         state["http"]["remotehttps_flag"] = True
         state["upnp_enabled"] = True
         state["wifi"][0]["authenc"] = "open"
-        state["wps"][0]["enable"] = True
+        state["wps"][0]["status"] = "run"
         state["forwards"][0].update(name="Name 'quoted'; safe", dst={"start": 445})
         before = self.server.snapshot()
         out, _ = self.run_iptime("checkup", "--json", "--show-secrets")
@@ -122,7 +188,7 @@ class TestSafety(unittest.TestCase):
                 self.run_iptime(*shlex.split(x["fix_command"])[1:])
         self.assertEqual(self.server.state, before)
         with mock.patch.dict(os.environ, {"LANG": "ko_KR.UTF-8"}):
-            self.assertIn("관리자 비밀번호", self.run_iptime("checkup")[0])
+            self.assertIn("관리자 계정", self.run_iptime("checkup")[0])
 
     def test_unknown_check_is_not_reported_safe_or_risky(self):
         original = Handler.dispatch

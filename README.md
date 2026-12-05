@@ -84,6 +84,9 @@ Read commands do not change router settings. Write commands show a confirmation 
 | `iptime info`, `clients`, `wan`, `wifi` | Router and connection status |
 | `iptime dhcp list`, `port list` | Existing leases, reservations and forwarding rules |
 | `iptime dhcp reserve`, `port add`, `port rm` | DHCP and forwarding settings |
+| `iptime open-port NAME --device NAME-OR-IP --port N` | Forward the same TCP port to a connected client; reserve its DHCP IP if needed |
+| `iptime guest-wifi on\|off` | Toggle configured guest networks on an active EasyMesh controller |
+| `iptime mcp` | Local stdio server for MCP clients |
 | `iptime remote-admin`, `firmware check` | Remote access and firmware status |
 | `iptime checkup` | Read-only safety findings and suggested fixes; Korean when `LANG` starts with `ko` |
 | `iptime history`, `iptime undo [--to ID] --dry-run` | List attempted writes and preview reverting one |
@@ -94,7 +97,7 @@ Add `--json` to read commands for scripts. Wi-Fi passwords are hidden unless you
 
 ## Check before changing settings
 
-Start with `iptime checkup`. It skips checks the router cannot answer. Some fixes require the router's admin page; where the CLI supports a fix, the report gives a preview command. Show the preview to the person before applying the change.
+Start with `iptime checkup`. It lists checks the router cannot answer. The admin-account check detects factory settings, not password strength. The WPS check detects a running pairing session, not whether someone could start pairing later. Some fixes require the router's admin page; where the CLI supports a fix, the report gives a preview command. Show the preview to the person before applying the change.
 
 ```console
 $ iptime backup > router-backup.json
@@ -105,7 +108,36 @@ $ iptime restore router-backup.json --dry-run
 
 Before a write, iptime-cli saves a timestamped JSON snapshot in `~/.local/state/iptime-cli/history/` (or under `$XDG_STATE_HOME`). If it cannot save the snapshot, it stops before writing. Dry runs do not create history entries. Entries record **attempted** changes, including requests that fail. `undo --to ID` restores the settings from just before that attempt, not every change since then; without an ID it selects the latest attempt for that router address. Both `undo` and `restore` require the normal write confirmation.
 
-Undo covers supported user port forwards, DHCP reservations, remote admin settings and UPnP. Restoring a backup **replaces** these supported settings, including removing entries absent from the backup. Wi-Fi, WPS and DHCP server information is included when readable but is not restored. Passwords and opaque vendor backup data are never saved. Firmware updates, reboots and unsupported raw writes do not have automatic undo. Backup files still contain private network settings; keep them local.
+Undo covers supported user port forwards, DHCP reservations, remote admin, UPnP, enable-only Wi-Fi changes and `guest-wifi` changes. Restoring a backup **replaces** user port forwards, DHCP reservations, remote admin and UPnP, including removing entries absent from the backup. Wi-Fi, WPS and DHCP server information may be included but is not restored from backup. Passwords and opaque vendor backup data are never saved. Stopping WPS pairing, firmware updates, reboots and unsupported raw writes have no automatic undo. Backup files still contain private network settings; keep them local.
+
+### Common changes
+
+```console
+$ iptime open-port "Game server" --device desktop --port 25565 --dry-run
+$ iptime guest-wifi off --dry-run
+```
+
+`open-port` looks up a connected client by exact IP or case-insensitive name, then forwards the same TCP port from the internet to that client. For an unreserved DHCP client, it reserves the current IP first. One undo entry covers both steps. If the second request fails, the reservation may still have applied; the error names the undo entry.
+
+`guest-wifi` changes the guest enable flags in the shared EasyMesh Wi-Fi profile and any enabled separate band profiles. It does not create a guest network, enable EasyMesh or change which router is the controller. This command is not supported on a standalone router or mesh agent. Preview passwords are masked.
+
+### Claude Desktop and Claude Code (MCP)
+
+Install the CLI and set up router credentials in the local config file (`~/.config/iptime-cli/config`, mode 600 on POSIX). Use the absolute executable path from `command -v iptime` if your client does not inherit your shell's PATH.
+
+Claude Desktop — open Settings → Developer → Edit Config, add the server under `mcpServers` in `claude_desktop_config.json`, then restart Desktop:
+
+```json
+{
+  "mcpServers": {
+    "iptime": {"command": "/absolute/path/to/iptime", "args": ["mcp"]}
+  }
+}
+```
+
+Claude Code — run `claude mcp add --transport stdio iptime -- /absolute/path/to/iptime mcp`.
+
+The server exposes `info`, `clients`, `checkup`, `port_list` and `history`; the reversible write tools are `port_add`, `port_remove`, `dhcp_reserve`, `dhcp_unreserve`, `upnp_set` and `undo`. A write tool previews by default. Show the preview, get explicit user approval, then repeat the same call with `confirm: true`. The server rechecks that the preview matches before writing and uses the same local history and undo as the CLI.
 
 ## Limits
 

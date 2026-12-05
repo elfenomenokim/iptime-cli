@@ -295,7 +295,7 @@ class Router:
                 raise OldUiError("admin interface changed; not replaying the service call")
             self.login()                     # session expired: log in once more and retry
             data = self._post(body)
-        self.sent.append(body)
+        self.sent.append(_mask(body))
         return data
 
     def call(self, method: str, params: Any = None) -> Any:

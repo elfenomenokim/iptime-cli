@@ -2,14 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import sys
 import time
 from pathlib import Path
 
-from . import __version__, checkup, config, history
+from . import __version__, checkup, config, guest, history
 from .catalog import all_methods, classify
-from .client import ApiError, IptimeError, PortForward, Router, _mask, normalize_mac
+from .client import ApiError, IptimeError, PortForward, Router, _mask, normalize_mac, parse_ports
 from .render import human_bytes, human_duration, pairs, table
 
 EPILOG = """\
@@ -61,6 +62,13 @@ def build_parser() -> argparse.ArgumentParser:
     add("wan", "WAN link: type, IP, gateway, DNS, link speed, traffic")
     add("wifi", "SSIDs, bands, channels and security")
     add("checkup", "read-only safety checks with suggested fixes")
+    add("mcp", "serve authenticated router tools over local MCP stdio")
+    op = add("open-port", "forward a TCP port to a client by name or IP, reserving its DHCP address if needed")
+    op.add_argument("name", help="name for the new forwarding rule")
+    op.add_argument("--device", required=True, metavar="NAME-OR-IP")
+    op.add_argument("--port", required=True, type=int, metavar="PORT")
+    gw = add("guest-wifi", "switch configured guest Wi-Fi on an active EasyMesh controller")
+    gw.add_argument("state", choices=["on", "off"])
     add("history", "list pre-change snapshots for this router address (offline)")
     add("backup", "print a readable, password-free settings snapshot as JSON")
     undo = add("undo", "restore settings from before a recorded change")
@@ -264,6 +272,78 @@ def cmd_port(args, r: Router):
         show_write(args, r.del_port_forward(args.names))
 
 
+def apply_goal(args, r, operation, scope, requests):
+    if requests and (args.dry_run or (not args.yes and sys.stdin.isatty())):
+        was_dry = r.dry_run
+        r.dry_run = True
+        try:
+            preview = [_mask(r.call_raw(m, p)["would_send"]) for m, p in requests]
+        finally:
+            r.dry_run = was_dry
+        lines = ["dry run, no settings changed:" if args.dry_run else "Proposed requests (passwords hidden):"]
+        lines.extend(f"POST {x['POST']}\n{json.dumps(x['body'], ensure_ascii=False)}" for x in preview)
+        emit(args, {"dry_run": True, "would_send": preview}, "\n".join(lines))
+        if args.dry_run:
+            return
+    if not requests:
+        emit(args, {"ok": True, "applied": 0}, "No changes to apply.")
+    elif confirm(args, r, operation):
+        entry = history.record(r, operation, scope)
+        send_plan(r, requests, entry)
+        emit(args, {"ok": True, "applied": len(requests), "history_id": entry},
+             f"Sent {len(requests)} request(s). Pre-change snapshot: {entry}.")
+
+
+def send_plan(router, requests, entry_id):
+    try:
+        for method, params in requests:
+            router.call(method, params)
+    except IptimeError as exc:
+        raise IptimeError(f"{exc}; some changes may have applied. "
+                          f"Check the state and preview undo --to {entry_id} --dry-run") from exc
+
+
+def cmd_open_port(args, r: Router):
+    if not args.name.strip() or not args.device.strip():
+        raise IptimeError("provide a rule name and client name or IP")
+    ports = parse_ports(str(args.port))
+    name = args.device.casefold()
+    matches = [x for x in r.stations()
+               if args.device == x.ip or (isinstance(x.name, str) and name == x.name.casefold())]
+    if len(matches) != 1:
+        raise IptimeError("client not found" if not matches else "client is ambiguous; use a unique IP from iptime clients")
+    client = matches[0]
+    try:
+        ip = str(ipaddress.IPv4Address(client.ip))
+    except ValueError:
+        raise IptimeError("the client does not have a usable LAN IPv4 address") from None
+    mac = normalize_mac(client.mac)
+    existing = r.port_forwards()
+    if any(x.name == args.name for x in existing):
+        raise IptimeError("this port forward name already exists; use iptime port list")
+    scope, requests = {"ports": [args.name]}, []
+    reservations = r.reservations()
+    if any((x.mac == mac) != (x.ip == ip) for x in reservations):
+        raise IptimeError("an existing DHCP reservation conflicts with the client's current address")
+    if not any(x.mac == mac and x.ip == ip for x in reservations):
+        if client.addressing == "dhcp" or client.lease_remaining is not None:
+            requests.append(("dhcpd/reservedaddr/add", {"ntag": "lan", "mac": mac, "ip": ip,
+                                                        "desc": client.name or args.name}))
+            scope["dhcp"] = [mac]
+        elif client.addressing != "static":
+            raise IptimeError("the router did not identify the client's IPv4 address as DHCP or static")
+    requests.append(("portforward/add", {"name": args.name, "active": True, "protocol": "tcp", "target": ip,
+                                         "src": ports, "dst": ports}))
+    apply_goal(args, r, "open-port", scope, requests)
+
+
+def cmd_guest_wifi(args, r: Router):
+    profiles = guest.read_profiles(r)
+    changed = {key: args.state == "on" for key, row in profiles.items()
+               if guest.enabled(row) != (args.state == "on")}
+    apply_goal(args, r, "guest-wifi " + args.state, {"guest-wifi": list(changed)}, guest.plan(profiles, changed))
+
+
 def cmd_dhcp(args, r: Router):
     if args.action == "list":
         reserved = {x.mac: x for x in r.reservations()}
@@ -430,7 +510,7 @@ def cmd_restore(args, router):
     scope, requests = history.apply_plan(router, data, undo=undo)
     skipped = [] if undo else [g for g in history.READS if g not in data["settings"] or g not in history.RESTORABLE]
     if args.dry_run:
-        preview = [router.call_raw(m, p)["would_send"] for m, p in requests]
+        preview = [_mask(router.call_raw(m, p)["would_send"]) for m, p in requests]
         lines = ["dry run, no settings changed:"]
         lines.extend(f"POST {x['POST']}\n{json.dumps(x['body'], ensure_ascii=False)}" for x in preview)
         if not preview:
@@ -443,11 +523,7 @@ def cmd_restore(args, router):
              (" Not restored: " + ", ".join(skipped) if skipped else ""))
     elif confirm(args, router, f"{args.command} {len(requests)} request(s) affecting {', '.join(scope)} (preview with --dry-run)"):
         entry_id = history.record(router, args.command, scope)
-        try:
-            for method, params in requests:
-                router.call(method, params)
-        except IptimeError as exc:
-            raise IptimeError(f"{exc}; some changes may have applied. Check the state and preview undo --to {entry_id} --dry-run") from exc
+        send_plan(router, requests, entry_id)
         emit(args, {"ok": True, "applied": len(requests), "history_id": entry_id, "not_restored": skipped},
              f"Sent {len(requests)} request(s). Pre-change snapshot: {entry_id}." +
              (" Not restored: " + ", ".join(skipped) if skipped else ""))
@@ -455,7 +531,8 @@ def cmd_restore(args, router):
 
 HANDLERS = {"info": cmd_info, "clients": cmd_clients, "wan": cmd_wan, "wifi": cmd_wifi, "port": cmd_port,
             "dhcp": cmd_dhcp, "firmware": cmd_firmware, "remote-admin": cmd_remote_admin, "reboot": cmd_reboot,
-            "call": cmd_call, "checkup": cmd_checkup, "backup": cmd_backup, "restore": cmd_restore, "undo": cmd_restore}
+            "call": cmd_call, "checkup": cmd_checkup, "backup": cmd_backup, "restore": cmd_restore, "undo": cmd_restore,
+            "open-port": cmd_open_port, "guest-wifi": cmd_guest_wifi}
 
 
 def main(argv=None) -> int:
@@ -464,13 +541,17 @@ def main(argv=None) -> int:
         if args.command == "methods":
             cmd_methods(args)
             return 0
+        if args.command == "mcp":
+            from .mcp import serve
+            serve(args)
+            return 0
         s = config.resolve(args.host, args.user, args.config, prompt=args.command != "history")
         if args.command == "history":
             cmd_history(args, s.host)
             return 0
         with Router(s.host, s.user, s.password, timeout=args.timeout, verify_tls=not args.insecure,
                     dry_run=args.dry_run) as router:
-            if args.command in ("checkup", "backup", "restore", "undo") and router.legacy_ui:
+            if args.command in ("checkup", "backup", "restore", "undo", "open-port", "guest-wifi") and router.legacy_ui:
                 raise IptimeError(f"{args.command} requires the new admin UI")
             HANDLERS[args.command](args, router)
         return 0

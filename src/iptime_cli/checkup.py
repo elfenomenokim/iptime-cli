@@ -12,7 +12,8 @@ RISKY_PORTS = {21, 22, 23, 135, 137, 138, 139, 445, 1433, 3306, 3389, 5432, 5900
 WEAK_WIFI = {"open", "none", "wep", "wpa", "wpapsk", "wpa_psk", "wpapsk_tkip",
              "wpa2psk_tkip", "wpapsk_tkip_aes", "wpa2psk_tkip_aes"}
 VERSION = re.compile(r"\d+(?:[.\-]\d+)+", re.ASCII)
-UPNP_FIX = "iptime call upnp/config '{\"enable\":false}' --write --dry-run"
+UPNP_FIX = "iptime call upnp/config false --write --dry-run"
+WPS_STATES = {"run", "stop", "success", "fail"}
 
 
 def findings(router):
@@ -32,14 +33,14 @@ def findings(router):
     def rows(data):
         return [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
 
-    auth = read("admin/auth/info")
-    if not isinstance(auth, dict) or not any(type(auth.get(k)) is bool for k in ("default_password", "weak_password")):
+    changed = read("admin/changed")
+    if type(changed) is not bool:
         unavailable.append("admin-password")
-    elif auth.get("default_password") is True or auth.get("weak_password") is True:
-        issue("admin-password", "high", "The router flags its admin password as default or weak.",
-              "공유기가 관리자 비밀번호를 초기값 또는 취약한 비밀번호로 표시합니다.",
-              manual=("Change the admin password in the router's admin page.",
-                      "공유기 관리 화면에서 관리자 비밀번호를 바꾸세요."))
+    elif not changed:
+        issue("admin-password", "high", "The router reports that its administrator account has not been changed.",
+              "관리자 계정이 초기 설정 그대로입니다.",
+              manual=("Change the admin credentials in the router's admin page.",
+                      "공유기 관리 화면에서 관리자 계정 정보를 바꾸세요."))
 
     remote = read("http/config")
     flags = ("remotehttp_flag", "remotehttps_flag")
@@ -90,13 +91,20 @@ def findings(router):
                   None if fix else ("Review the rule in the router's admin page.",
                                     "공유기 관리 화면에서 해당 규칙을 확인하세요."))
 
-    wps = rows(read("wireless/wps/info"))
-    if not any(any(type(row.get(k)) is bool for k in ("enable", "active")) for row in wps):
+    wps = read("wireless/wps/info")
+    if not wps or not isinstance(wps, list) or any(
+            not isinstance(row, dict) or not isinstance(row.get("status"), str)
+            or row["status"] not in WPS_STATES for row in wps):
         unavailable.append("wps")
-    elif any(row.get("enable") is True or row.get("active") is True for row in wps):
-        issue("wps", "medium", "Wi-Fi Protected Setup (WPS) is enabled or active.",
-              "WPS(버튼으로 와이파이에 연결하는 기능)가 켜져 있거나 작동 중입니다.",
-              manual=("Turn off WPS in the router's Wi-Fi settings.", "공유기의 와이파이 설정에서 WPS를 끄세요."))
+    for row in rows(wps):
+        if row.get("status") == "run":
+            band = row.get("band")
+            fix = (f"iptime call wireless/wps/stop {shlex.quote(band)} --write --dry-run"
+                   if isinstance(band, str) and re.fullmatch(r"[a-z0-9][a-z0-9_-]*", band) else None)
+            issue("wps", "medium", "A Wi-Fi Protected Setup (WPS) pairing session is running.",
+                  "WPS(버튼으로 와이파이에 연결하는 기능) 연결 대기 중입니다.",
+                  fix, None if fix else ("Stop WPS pairing in the router's Wi-Fi settings.",
+                                         "공유기의 와이파이 설정에서 WPS 연결을 중지하세요."))
 
     wifi = rows(read("wireless/bss/show"))
     if not wifi or any(type(row.get("enable")) is not bool or
@@ -111,16 +119,16 @@ def findings(router):
                           "공유기 관리 화면에서 해당 와이파이의 보안 방식을 WPA2-AES 또는 WPA3로 바꾸세요."))
 
     upnp = read("upnp/config")
-    if not isinstance(upnp, dict) or type(upnp.get("enable")) is not bool:
+    if type(upnp) is not bool:
         unavailable.append("upnp")
-    elif upnp["enable"]:
+    elif upnp:
         issue("upnp", "medium", "UPnP lets devices on your network open ports automatically.",
               "UPnP가 켜져 있어 네트워크의 기기가 자동으로 포트를 열 수 있습니다.",
               UPNP_FIX)
     return {"findings": results, "unavailable": unavailable}, korean
 
 
-LABELS = {"admin-password": "관리자 비밀번호", "remote-admin": "원격 관리", "firmware": "펌웨어",
+LABELS = {"admin-password": "관리자 계정 초기 설정", "remote-admin": "원격 관리", "firmware": "펌웨어",
           "port-forwards-user": "수동 포트포워딩", "port-forwards-upnp": "자동 포트포워딩",
           "wps": "WPS", "wifi-encryption": "와이파이 암호화", "upnp": "UPnP"}
 

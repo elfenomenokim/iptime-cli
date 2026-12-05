@@ -76,6 +76,7 @@ def classify(method: str, params=None) -> str:
 # method | params | note | status
 _OBSERVED = """
 session/info||who am I: ip, mac, location, idle timeout, level|ok
+admin/changed||boolean: administrator account changed from factory settings|ok
 admin/auth/info||login policy: auth mode, session timeout, captcha use/tolerance|ok
 product/info||model, id, board, MACs, vendor, mesh support|ok
 product/name||model name string|ok
@@ -102,10 +103,12 @@ wireless/band/info||per band: activated, channel, bandwidth, DFS state|ok
 wireless/band/show||per band settings: channel, mode, width, TX power, streams|ok
 wireless/bss/info||per SSID: running, MAC, interface|ok
 wireless/bss/show||per SSID settings: SSID, hidden, authentication, password (in clear), max stations|ok
+wireless/bss/set|{"bss","enable","commit":true} for an enable-only change|set SSID options; enable-only request comes from admin UI|bundle
 wireless/client/info||repeater/client-mode link state per band|ok
 wireless/client/show||repeater/client-mode settings per band|ok
 wireless/mac/show||Wi-Fi MAC filter policy and list per SSID|ok
-wireless/wps/info||WPS state per band|ok
+wireless/wps/info||WPS pairing state per band: run, success, fail or stop|ok
+wireless/wps/stop|"band" (e.g. "5g")|stop the current WPS pairing; not undoable|bundle
 wireless/mlo/info||Wi-Fi 7 multi-link operation; this model answers "Method not found"|absent
 port/num||{"wan": 1, "lan": 4}|ok
 port/link/info||per port: supported speeds|ok
@@ -116,7 +119,7 @@ power/status||this model answers "Method not found"|absent
 fan/running||this model answers "Method not found"|absent
 led/status||LED on or off|ok
 tethering/status||USB tethering state|ok
-upnp/config||UPnP enabled flag|ok
+upnp/config|none to read; true or false to write|UPnP enabled flag; boolean setter comes from admin UI|ok
 nat/config||NAT enabled flag|ok
 dmz/config||DMZ mode, host MAC, lease|ok
 http/config|none to read; {"remotehttp_flag","remotehttp_port","commit":true} to write (remote-admin off also sends remotehttps_flag:false)|admin ports and remote (WAN) admin flags; the write body is from the admin bundle, never sent by us|ok
@@ -128,6 +131,7 @@ route/static/show||static routes|ok
 qos/rule/show||QoS rules|ok
 firewall/get||firewall rules|ok
 easymesh/info||EasyMesh active flag and role|ok
+easymesh/config|none to read; wifi_all or wifi_band settings to write|EasyMesh role and main/guest Wi-Fi profiles (keys in clear); setter comes from admin UI|ok
 usb/show||USB devices and partitions|ok
 wan/heartbeat||WAN heartbeat (keep-alive) settings|ok
 ui/lang/config||admin UI language|ok

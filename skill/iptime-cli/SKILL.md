@@ -18,11 +18,15 @@ iptime port list --json
 iptime dhcp list --json
 iptime remote-admin --json
 iptime firmware check --json
+iptime checkup
+iptime history
 ```
 
 ## Writes (change the real router)
 
 `iptime port add NAME --target IP --ext PORT [--int PORT] [--proto tcp|udp|tcpudp]`, `iptime port rm NAME`, `iptime dhcp reserve MAC IP [--name N]`, `iptime dhcp unreserve MAC`, `iptime remote-admin on|off`, `iptime firmware upgrade`, `iptime reboot`.
+
+Use `iptime open-port NAME --device NAME-OR-IP --port N` for a forward that also reserves an unreserved DHCP address, and `iptime guest-wifi on|off` on an active EasyMesh controller. See the README to connect `iptime mcp` to Claude Desktop or Claude Code. Its writes require a matching preview and explicit `confirm: true`.
 
 Writes require the new admin UI. Always: run with `--dry-run`, show the request to the user, get a yes, run again with `--yes`, then read the state back. `firmware upgrade` and `reboot` drop the network for minutes. Never run `reboot`, `firmware upgrade` or `remote-admin on` unless the user asked for exactly that.
 
