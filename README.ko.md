@@ -19,9 +19,9 @@ Python 3.9+ · no dependencies
 
 <p align="center">
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/demo/iptime-dark.gif">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/demo/iptime-light.gif">
-  <img alt="가짜 공유기의 접속 기기를 확인하고 포트포워딩 변경 요청을 미리 봅니다" src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/demo/iptime-light.gif">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/demo/iptime-dark-ko.gif">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/demo/iptime-light-ko.gif">
+  <img alt="가짜 공유기에서 점검으로 위험을 찾고, 고치기를 미리 본 뒤 적용하고, 기록과 되돌리기로 원래 설정을 복원합니다" src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/demo/iptime-light-ko.gif">
 </picture>
 </p>
 
