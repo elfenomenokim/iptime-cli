@@ -41,7 +41,8 @@ class TestSafety(unittest.TestCase):
         entry, = self.recent()
         self.assertEqual(entry["captured"], ["ports"])
         path = self.home / "iptime-cli/history" / (entry["id"] + ".json")
-        self.assertEqual(path.stat().st_mode & 0o077, 0)
+        if os.name != "nt":  # POSIX mode bits mean nothing on Windows; the profile ACL protects it there.
+            self.assertEqual(path.stat().st_mode & 0o077, 0)
         self.run_iptime("port", "add", "Unrelated", "--target", "192.0.2.2", "--ext", "30000", "--yes")
         state = self.server.snapshot()
         result, _ = self.run_iptime("undo", "--to", entry["id"], "--dry-run", "--json")
