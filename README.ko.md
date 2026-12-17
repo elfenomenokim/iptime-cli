@@ -13,7 +13,7 @@ Python 3.9+ · no dependencies
 [![pypi](https://img.shields.io/pypi/v/iptime-cli?label=pypi)](https://pypi.org/project/iptime-cli/)
 [![license](https://img.shields.io/github/license/elfenomenokim/iptime-cli)](https://github.com/elfenomenokim/iptime-cli/blob/main/LICENSE)
 
-[설치](#설치) · [빠르게 써 보기](#빠르게-써-보기) · [이 도구가 하는 일](#이-도구가-하는-일)
+[설치](#설치) · [빠르게 써 보기](#빠르게-써-보기) · [왜 필요한가](#왜-필요한가)
 
 </div>
 
@@ -69,7 +69,7 @@ POST http://127.0.0.1:18180/cgi/service.cgi
   <img alt="iptime-cli가 공유기 API에 명령을 보내고 결과를 보여 주며, dry-run은 변경 요청을 미리 확인합니다" src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.ko.svg">
 </picture>
 
-## 이 도구가 하는 일
+## 왜 필요한가
 
 새 관리자 화면은 JSON 엔드포인트로 공유기와 통신합니다. `iptime-cli`는 같은 엔드포인트를 명령과 파이썬 호출에 씁니다. 구형 관리자 화면에서는 별도의 CGI로 설정을 조회합니다. 다른 브랜드 공유기는 지원하지 않습니다.
 
