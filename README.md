@@ -46,6 +46,8 @@ IP            MAC                NAME        LINK          LEASE LEFT  RESERVED
 192.168.0.10  AA:BB:CC:00:00:01  desktop     lan2 wired    static
 192.168.0.11  AA:BB:CC:00:00:02  nas         lan4 wired    22h 13m     yes
 192.168.0.20  AA:BB:CC:00:00:03  laptop      5g.1 -48 dBm  1h 46m
+192.168.0.21  AA:BB:CC:00:00:04  phone       5g.1 -61 dBm  53m 20s
+192.168.0.30  AA:BB:CC:00:00:05  smart-plug  2g.1 -70 dBm  19h 26m
 
 $ iptime info
 Model            ipTIME FAKE-1000
@@ -66,9 +68,9 @@ POST http://127.0.0.1:18180/cgi/service.cgi
 The fake router serves fixed, invented devices on localhost. Start it with `python -m iptime_cli.fake_router --port 18180`, then set `IPTIME_HOST=127.0.0.1:18180` and `IPTIME_PASSWORD=secret`.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.dark.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.svg">
-  <img alt="iptime-cli sends commands to the router API and returns readable output; dry-run previews a write" src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.png">
+  <img src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.png" width="560" alt="iptime reads devices, Wi-Fi and risky settings without changing anything. For a change it shows a preview, waits for your yes, saves the old settings, then changes the router.">
 </picture>
 
 ## Why

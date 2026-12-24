@@ -44,6 +44,8 @@ IP            MAC                NAME        LINK          LEASE LEFT  RESERVED
 192.168.0.10  AA:BB:CC:00:00:01  desktop     lan2 wired    static
 192.168.0.11  AA:BB:CC:00:00:02  nas         lan4 wired    22h 13m     yes
 192.168.0.20  AA:BB:CC:00:00:03  laptop      5g.1 -48 dBm  1h 46m
+192.168.0.21  AA:BB:CC:00:00:04  phone       5g.1 -61 dBm  53m 20s
+192.168.0.30  AA:BB:CC:00:00:05  smart-plug  2g.1 -70 dBm  19h 26m
 
 $ iptime info
 Model            ipTIME FAKE-1000
@@ -64,9 +66,9 @@ POST http://127.0.0.1:18180/cgi/service.cgi
 가짜 공유기는 localhost에서 지어낸 기기 목록을 제공합니다. `python -m iptime_cli.fake_router --port 18180`으로 띄운 뒤 `IPTIME_HOST=127.0.0.1:18180`, `IPTIME_PASSWORD=secret`을 설정하세요.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.dark.ko.svg">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.ko.svg">
-  <img alt="iptime-cli가 공유기 API에 명령을 보내고 결과를 보여 주며, dry-run은 변경 요청을 미리 확인합니다" src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.ko.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.dark.ko.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.ko.png">
+  <img src="https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.ko.png" width="560" alt="iptime으로 기기, 와이파이, 위험한 설정을 볼 때는 바뀌는 것이 없습니다. 설정을 바꿀 때는 미리 보기, 직접 승인, 지금 설정 저장을 거쳐 공유기에 적용합니다.">
 </picture>
 
 ## 왜 필요한가
