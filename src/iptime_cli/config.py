@@ -41,7 +41,8 @@ def default_config_path() -> str:
 def read_file(path: str, warn=True) -> dict:
     """Parse ``key = value`` lines (also ``IPTIME_HOST=...`` and ``export`` forms)."""
     out: dict = {}
-    with open(path, encoding="utf-8") as fh:
+    # utf-8-sig: Windows editors may start the file with a byte order mark, which would hide the first key.
+    with open(path, encoding="utf-8-sig") as fh:
         for line in fh:
             line = line.strip()
             if not line or line.startswith("#") or ("=" not in line and ":" not in line):

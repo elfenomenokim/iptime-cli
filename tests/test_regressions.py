@@ -11,6 +11,7 @@ import http.client
 import io
 import os
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -19,7 +20,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from iptime_cli import cli
+from iptime_cli import cli, config
 from iptime_cli.catalog import classify
 from iptime_cli.client import CaptchaError, ConnectError, Router
 from iptime_cli.fake_router import FakeServer
@@ -44,6 +45,29 @@ def run_cli(argv: list[str]) -> tuple[int, str, str]:
         else:
             os.environ["IPTIME_PASSWORD"] = old
     return code, out.getvalue(), err.getvalue()
+
+
+class TestLoginFailureNamesTheUser(unittest.TestCase):
+    """A refused login says which ID was used and how to change it."""
+
+    def test_error_names_user_and_option(self):
+        server, host = serve()
+        self.addCleanup(server.shutdown)
+        code, _, err = run_cli(["--host", host, "--user", "someone-else", "info"])
+        self.assertEqual(code, 1)
+        self.assertIn("login failed", err)
+        self.assertIn("logged in as 'someone-else'; set another ID with --user or IPTIME_USER", err)
+        self.assertNotIn("secret", err)
+
+
+class TestConfigWithByteOrderMark(unittest.TestCase):
+    """A file saved by a Windows editor keeps its first key."""
+
+    def test_first_line_is_read(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config"
+            path.write_bytes(b"\xef\xbb\xbfhost = 192.168.55.1\nuser = me\n")
+            self.assertEqual(config.read_file(str(path), warn=False), {"host": "192.168.55.1", "user": "me"})
 
 
 class TestCallMasksPasswords(unittest.TestCase):

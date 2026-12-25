@@ -274,7 +274,9 @@ class Router:
         if any(w in low for w in ("lock", "block", "too many", "wait")):
             raise LockoutError(f"the router blocks logins for now: {text}")
         hint = " (wrong user or password?)" if (data.get("error") or {}).get("code") == -31996 else ""
-        raise LoginError(f"login failed{hint}: {text}")
+        # The default ID is "admin"; many routers have their own, and the answer does not say which was wrong.
+        raise LoginError(f"login failed{hint}: {text} (logged in as {self.user!r}; "
+                         "set another ID with --user or IPTIME_USER)")
 
     # -- calls ------------------------------------------------------------------------------
     def call_raw(self, method: str, params: Any = None) -> dict:

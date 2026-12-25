@@ -7,7 +7,7 @@ already fixed.
 
 | Version | Supported |
 | --- | --- |
-| 0.1.3 | Yes |
+| Latest release | Yes |
 | Older | No |
 
 ## Reporting a vulnerability

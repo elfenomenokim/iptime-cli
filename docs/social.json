@@ -1,6 +1,6 @@
 {
   "name": "iptime-cli",
-  "sentence": "An unofficial CLI and Python library for ipTIME routers. Supports the new admin UI, with experimental read-only support for the classic UI.",
+  "sentence": "Ask Claude to look after your ipTIME router. It shows you a change before making it.",
   "tag": "PYTHON · ROUTER CLI",
   "terminal": [
     "$ iptime clients",

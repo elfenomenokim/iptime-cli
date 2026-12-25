@@ -3,6 +3,21 @@
 All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses `MAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
+## [0.3.1] - 2026-12-26
+
+### Fixed
+
+- A config file that starts with a byte order mark, as some Windows editors save it, keeps its
+  first line.
+- A refused login now names the ID that was used and how to change it (`--user`, `IPTIME_USER`).
+
+### Changed
+
+- New README in English and Korean. Commands, settings and limits moved to `docs/`. The page now
+  says that the write requests have only been exercised against the bundled fake router.
+
 ## [0.3.0] - 2026-12-05
 
 ### Fixed

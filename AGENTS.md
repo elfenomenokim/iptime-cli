@@ -9,7 +9,7 @@ Goal: the user can run `iptime info` against their own ipTIME router. Run these 
 1. Check what is present.
    - `uv --version` prints a version. If not: `curl -LsSf https://astral.sh/uv/install.sh | sh`, then open a new shell or `export PATH="$HOME/.local/bin:$PATH"`.
    - Ask which router model and firmware the user has. The classic UI has experimental read-only support; check [the supported reads](docs/old-admin-ui.md). Use the new UI for writes.
-2. Install: `uv tool install iptime-cli` (no other dependency, Python 3.9+; uv fetches Python itself). `iptime --version` prints `0.1.4` or newer.
+2. Install: `uv tool install iptime-cli` (no other dependency, Python 3.9+; uv fetches Python itself). `iptime --version` prints `0.3.0` or newer.
 3. Rehearse on the bundled fake router before touching hardware:
    `uvx --from iptime-cli python -m iptime_cli.fake_router --port 8089 &`, then
    `IPTIME_HOST=127.0.0.1:8089 IPTIME_USER=admin IPTIME_PASSWORD=secret iptime info` prints `Model            ipTIME FAKE-1000`. Stop the fake router afterwards.
