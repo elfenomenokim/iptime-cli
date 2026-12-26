@@ -1,0 +1,56 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.elfenomenokim/iptime-cli",
+  "title": "iptime-cli",
+  "description": "Check your ipTIME router, list connected devices and preview changes before you apply them.",
+  "repository": {
+    "url": "https://github.com/elfenomenokim/iptime-cli",
+    "source": "github"
+  },
+  "version": "0.3.2",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "iptime-cli",
+      "version": "0.3.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "--from"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "iptime"
+        },
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "IPTIME_HOST",
+          "description": "Router address. Leave blank to use the saved address or 192.168.0.1.",
+          "isRequired": false
+        },
+        {
+          "name": "IPTIME_USER",
+          "description": "Admin ID. Leave blank to use the saved ID or admin.",
+          "isRequired": false
+        },
+        {
+          "name": "IPTIME_PASSWORD",
+          "description": "Admin password. Required for router access unless saved in the iptime-cli config file.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}

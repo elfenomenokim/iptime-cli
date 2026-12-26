@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "iptime-cli"
-version = "0.3.1"
+version = "0.3.2"
 description = "An unofficial CLI, MCP server and Python library for ipTIME routers: port forwarding, DHCP reservations, Wi-Fi status and a security checkup, with preview and undo."
 readme = "README.md"
 requires-python = ">=3.9"

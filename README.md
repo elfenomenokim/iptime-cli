@@ -110,6 +110,8 @@ For Claude Desktop, open Settings → Developer → Edit Config, add this and re
 
 [All commands and limits](https://github.com/elfenomenokim/iptime-cli/blob/main/docs/commands.md) · [Changes](https://github.com/elfenomenokim/iptime-cli/blob/main/CHANGELOG.md) · [Contributing](https://github.com/elfenomenokim/iptime-cli/blob/main/CONTRIBUTING.md)
 
+MCP Registry name: `mcp-name: io.github.elfenomenokim/iptime-cli`
+
 ---
 
 If it saved you a trip through the router menus, a star helps the next person find it. Not working on your model? [Open an issue](https://github.com/elfenomenokim/iptime-cli/issues) with the model and firmware version.

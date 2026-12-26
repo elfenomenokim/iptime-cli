@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-26
+
+### Added
+
+- An MCP Registry manifest and release workflow for the existing `iptime mcp` server.
+  Clients can use your saved router login or ask for the connection settings.
+
 ## [0.3.1] - 2026-12-26
 
 ### Fixed
