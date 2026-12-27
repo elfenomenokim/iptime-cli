@@ -117,3 +117,5 @@ MCP Registry name: `mcp-name: io.github.elfenomenokim/iptime-cli`
 If it saved you a trip through the router menus, a star helps the next person find it. Not working on your model? [Open an issue](https://github.com/elfenomenokim/iptime-cli/issues) with the model and firmware version.
 
 [MIT](https://github.com/elfenomenokim/iptime-cli/blob/main/LICENSE) · An independent project, not affiliated with EFM Networks. ipTIME is its trademark.
+
+[![iptime-cli on Glama](https://glama.ai/mcp/servers/elfenomenokim/iptime-cli/badges/score.svg)](https://glama.ai/mcp/servers/elfenomenokim/iptime-cli)
