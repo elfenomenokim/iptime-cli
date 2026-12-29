@@ -1,0 +1,241 @@
+[
+ {
+  "name": "info",
+  "description": "Read model, firmware and network status.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "clients",
+  "description": "List connected devices and DHCP lease information.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "checkup",
+  "description": "Read router safety findings and suggested fixes.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "port_list",
+  "description": "List manual or UPnP port forwards.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "upnp": {
+     "type": "boolean"
+    }
+   },
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "history",
+  "description": "List locally recorded router write attempts.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": true
+  }
+ },
+ {
+  "name": "port_add",
+  "description": "Add a TCP or UDP port forward. Preview first with confirm omitted; then ask the user before confirming.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "target": {
+     "type": "string",
+     "minLength": 1
+    },
+    "port": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 65535
+    },
+    "protocol": {
+     "type": "string",
+     "minLength": 1,
+     "enum": [
+      "tcp",
+      "udp",
+      "tcpudp"
+     ]
+    },
+    "confirm": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true only after a matching preview and explicit user approval."
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "target",
+    "port"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false
+  }
+ },
+ {
+  "name": "port_remove",
+  "description": "Remove a port forward by name. Preview first with confirm omitted; then ask the user before confirming.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "confirm": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true only after a matching preview and explicit user approval."
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "name"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false
+  }
+ },
+ {
+  "name": "dhcp_reserve",
+  "description": "Reserve a LAN IPv4 address for a MAC address. Preview first with confirm omitted; then ask the user before confirming.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "mac": {
+     "type": "string",
+     "minLength": 1
+    },
+    "ip": {
+     "type": "string",
+     "minLength": 1
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "confirm": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true only after a matching preview and explicit user approval."
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "mac",
+    "ip"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false
+  }
+ },
+ {
+  "name": "dhcp_unreserve",
+  "description": "Remove a DHCP reservation. Preview first with confirm omitted; then ask the user before confirming.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "mac": {
+     "type": "string",
+     "minLength": 1
+    },
+    "confirm": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true only after a matching preview and explicit user approval."
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "mac"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false
+  }
+ },
+ {
+  "name": "upnp_set",
+  "description": "Switch UPnP on or off. Preview first with confirm omitted; then ask the user before confirming.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "enabled": {
+     "type": "boolean"
+    },
+    "confirm": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true only after a matching preview and explicit user approval."
+    }
+   },
+   "additionalProperties": false,
+   "required": [
+    "enabled"
+   ]
+  },
+  "annotations": {
+   "readOnlyHint": false
+  }
+ },
+ {
+  "name": "undo",
+  "description": "Undo a past write attempt (latest by default). Preview first with confirm omitted; then ask the user before confirming.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string",
+     "minLength": 1
+    },
+    "confirm": {
+     "type": "boolean",
+     "default": false,
+     "description": "Set true only after a matching preview and explicit user approval."
+    }
+   },
+   "additionalProperties": false
+  },
+  "annotations": {
+   "readOnlyHint": false
+  }
+ }
+]

@@ -75,16 +75,18 @@ $ iptime restore router-backup.json --dry-run
 
 ![바꾸기 전에 미리 보기, 승인, 지금 설정 저장을 거칩니다](https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.ko.png)
 
-## 파이썬
+## 스크립트
+
+파이썬 라이브러리는 0.3.2가 마지막이고, 0.4.0부터 `import iptime_cli`는 되지 않습니다. 대신 명령을 실행해 JSON을 읽으세요.
 
 ```python
-from iptime_cli import Router
+import json, subprocess
 
-with Router("192.168.0.1", "admin", password) as router:
-    print(router.firmware())
+info = json.loads(subprocess.check_output(["iptime", "info", "--json"]))
+print(info["firmware"]["version"])
 ```
 
-`Router(host, user, password, dry_run=True)`는 변경 요청을 보내지 않고 돌려주며, `router.call(method, params)`는 API 하나를 호출합니다. 로그인하면 브라우저에 열어 둔 관리 화면이 로그아웃될 수 있습니다.
+`iptime call 메서드 [JSON]`은 API 하나를 호출합니다. 로그인하면 브라우저에 열어 둔 관리 화면이 로그아웃될 수 있습니다.
 
 ## 예전 관리자 화면
 
@@ -93,8 +95,10 @@ with Router("192.168.0.1", "admin", password) as router:
 ## 공유기 없이 연습하기
 
 ```sh
-uvx --from iptime-cli python -m iptime_cli.fake_router --port 18180
+uvx --from iptime-cli==0.3.2 python -m iptime_cli.fake_router --port 18180
 ```
+
+마지막 파이썬 버전에 들어 있는 가짜 공유기를 빌려 쓰는 명령입니다. 소스를 받았다면 `cargo run --example fake_router -- --port 18180`으로 지금 버전을 켭니다.
 
 다른 터미널에서 `IPTIME_HOST=127.0.0.1:18180`, `IPTIME_PASSWORD=secret`을 지정합니다. `--old-ui`를 붙이면 예전 화면을 연습합니다. 기기 목록은 지어낸 것입니다.
 
@@ -115,11 +119,11 @@ uvx --from iptime-cli python -m iptime_cli.fake_router --port 18180
 | [iptime-mcp](https://github.com/mikusnuz/iptime-mcp) | AI 앱으로만 쓰고 훨씬 넓은 기능 목록이 필요할 때 (Node) |
 | [iptime-console](https://github.com/YangTaeyoung/iptime-console) | 사용량 기록이 있는 새 웹 화면을 원할 때 (소스를 받아 실행) |
 | [iptime_manager](https://github.com/plplaaa2/iptime_manager) | Home Assistant 안에서 다루고 싶을 때 |
-| iptime-cli | 터미널, 스크립트, AI 앱에서 쓰고 위험 점검과 되돌리기가 필요할 때. 파이썬만 있으면 됩니다. |
+| iptime-cli | 터미널, 스크립트, AI 앱에서 쓰고 위험 점검과 되돌리기가 필요할 때. 프로그램 하나면 됩니다. |
 | AI 브라우저 | 에이전트가 관리 화면을 직접 누르게 하고 싶을 때. 화면 전체를 AI가 보게 되고, 보낼 요청 미리 보기와 되돌릴 저장본은 없습니다. |
 
 ## 개발
 
 ```sh
-PYTHONPATH=src python3 -m unittest discover -s tests
+cargo test
 ```

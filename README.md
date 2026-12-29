@@ -31,18 +31,20 @@ Try asking Claude:
 
 - **It starts with what is risky.** A read-only check looks at the factory admin account, access from the internet, UPnP, Wi-Fi encryption, firmware and more.
 - **There is a way back.** The settings are saved on your computer before a change, and no save means no change. `iptime undo` puts back port forwards and address reservations.
-- **You stop hunting through menus.** Ask in words, run one command, or call it from Python.
-- **The tool talks only to your router.** There is no server in between and no dependency to install.
+- **You stop hunting through menus.** Ask in words, or run one command.
+- **The tool talks only to your router.** There is no server in between, and it is one program with nothing else to install.
 
 ## Install
 
-With [uv](https://docs.astral.sh/uv/getting-started/installation/) it is one line. `pipx install iptime-cli` also works (Python 3.9+).
+With [uv](https://docs.astral.sh/uv/getting-started/installation/) it is one line. `pipx install iptime-cli` also works. The package holds a ready program for macOS, Linux and 64-bit Windows.
 
 ```sh
 uv tool install iptime-cli
 ```
 
 `iptime --version` prints a version when it is ready. If the command is not found, run `uv tool update-shell` and open a new terminal.
+
+**From 0.4.0 this is a Rust program, not a Python library: `import iptime_cli` no longer works.** The last version with the library is 0.3.2 (`pip install "iptime-cli==0.3.2"`). The commands, config file and saved history are the same.
 
 ## Connect
 

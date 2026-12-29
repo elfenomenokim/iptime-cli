@@ -1,0 +1,33 @@
+[package]
+name = "iptime-cli"
+version = "0.4.0"
+edition = "2024"
+description = "An unofficial CLI and MCP server for ipTIME routers"
+license = "MIT"
+repository = "https://github.com/elfenomenokim/iptime-cli"
+publish = false
+include = ["/.cargo", "/src", "/examples", "/tests", "/README.md", "/LICENSE"]
+
+[workspace]
+
+[[bin]]
+name = "iptime"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4", features = ["derive"] }
+encoding_rs = "0.8"
+html-escape = "0.2"
+regex-lite = "0.1"
+rpassword = "7"
+serde = { version = "1", default-features = false }
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+unicode-width = "0.2"
+ureq = { version = "3", default-features = false, features = ["rustls", "platform-verifier"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

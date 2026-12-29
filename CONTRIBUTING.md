@@ -16,17 +16,17 @@ Fixes and reports are welcome. You do not need to ask before opening a pull requ
 ```sh
 git clone https://github.com/elfenomenokim/iptime-cli
 cd iptime-cli
-PYTHONPATH=src python3 -m unittest discover -s tests
-PYTHONPATH=src python3 -m iptime_cli.fake_router --port 8080   # in one shell
+cargo test
+cargo run --example fake_router -- --port 8080   # in one shell
 IPTIME_HOST=127.0.0.1:8080 IPTIME_PASSWORD=secret \
-  PYTHONPATH=src python3 -m iptime_cli clients --json          # in another
+  cargo run -- clients --json                    # in another
 ```
 
-The regression tests use the bundled fake router only. They prove the client, not a router model.
+You need [Rust](https://rustup.rs). The tests use the fake router only. They prove the client, not a router model.
 
 ## Rules a patch must keep
 
-- Keep the client dependency-free and compatible with Python 3.9.
+- Keep dependencies few: the installed program needs nothing besides itself.
 - Keep the fake router and every fixture synthetic. No real address, credential, MAC address,
   device name or hostname.
 - Never send a write call to real hardware while testing. Writes, remote administration, a firmware
@@ -37,12 +37,11 @@ The regression tests use the bundled fake router only. They prove the client, no
 
 ## What a good patch has
 
-- **A test in `tests/test_regressions.py`** that fails without the change, or a recorded response
+- **A test in `tests/cli.rs`** that fails without the change, or a recorded response
   in the fake router that shows the bug.
 - **A line under Unreleased** in [CHANGELOG.md](CHANGELOG.md) when a user will notice.
 - **The model and firmware you tested** written in the pull request, or a statement that only the
-  fake router answered (the `tests` workflow runs the fake-router suite on Ubuntu, macOS and Windows
-  with Python 3.9 and 3.13).
+  fake router answered (the `tests` workflow runs the fake-router suite on Ubuntu, macOS and Windows).
 
 ## Review
 

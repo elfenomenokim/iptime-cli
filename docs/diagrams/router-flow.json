@@ -5,7 +5,7 @@
  "stack": [
   {
    "box": ["iptime", "iptime"],
-   "note": ["from the terminal, Python or an AI app (MCP)", "터미널, Python, AI 앱(MCP)에서"],
+   "note": ["from the terminal or an AI app (MCP)", "터미널이나 AI 앱(MCP)에서"],
    "look": "accent"
   },
   {

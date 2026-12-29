@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `PYTHONPATH=src python3 -m unittest discover -s tests` passes
-- [ ] `PYTHONPATH=src python3 -m compileall -q src` passes
+- [ ] `cargo test` passes
+- [ ] `cargo clippy --all-targets` has no warnings
 - [ ] `CHANGELOG.md` has a line under Unreleased if users will notice the change
 - [ ] Anything I could not test is written above (another OS, a browser, a router)

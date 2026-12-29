@@ -1,39 +1,34 @@
 [build-system]
-requires = ["setuptools>=77"]
-build-backend = "setuptools.build_meta"
+requires = ["maturin>=1.8,<2"]
+build-backend = "maturin"
 
 [project]
 name = "iptime-cli"
-version = "0.3.2"
-description = "An unofficial CLI, MCP server and Python library for ipTIME routers: port forwarding, DHCP reservations, Wi-Fi status and a security checkup, with preview and undo."
+dynamic = ["version"] # Maturin takes the crate version, so the wheel and the program always agree.
+description = "An unofficial CLI and MCP server for ipTIME routers: port forwarding, DHCP reservations, Wi-Fi status and a security checkup, with preview and undo."
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "El Fenomeno" }]
-keywords = ["iptime", "router", "cli", "korea", "efm", "port-forwarding", "dhcp", "wifi", "home-network"]
+keywords = ["iptime", "router", "cli", "mcp", "korea", "efm", "port-forwarding", "dhcp", "wifi", "home-network"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Intended Audience :: System Administrators",
-  "Operating System :: OS Independent",
-  "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Rust",
   "Topic :: System :: Networking",
 ]
-dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/elfenomenokim/iptime-cli"
 Repository = "https://github.com/elfenomenokim/iptime-cli"
 Issues = "https://github.com/elfenomenokim/iptime-cli/issues"
 
-[project.scripts]
-iptime = "iptime_cli.cli:main"
-
-[tool.setuptools]
-package-dir = { "" = "src" }
-
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.maturin]
+bindings = "bin"
+strip = true

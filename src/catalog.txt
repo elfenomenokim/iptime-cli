@@ -1,0 +1,295 @@
+acl/config|read|bundle||
+acl/whitelist/add|write|bundle||
+acl/whitelist/del|write|bundle||
+admin/account|danger|bundle||
+admin/auth|read|bundle||
+admin/auth/info|read|ok||login policy: auth mode, session timeout, captcha use/tolerance
+admin/changed|read|ok||boolean: administrator account changed from factory settings
+admin/email|write|bundle||
+admin/email/clear|write|bundle||
+admin/email/is_set|read|bundle||
+api/has|read|bundle||
+assistance/config|read|bundle||
+assistance/icc/config|read|bundle||
+assistance/icc/info|read|bundle||
+btrfs/scrub|write|bundle||
+btrfs/subvol/convert|danger|bundle||
+captcha/new|write|bundle||
+cert/remote|write|bundle||
+config/backup|read|bundle||
+config/reset|danger|bundle||
+config/restore|danger|bundle||
+conn/ctrl|write|bundle||
+conn/defaults|write|bundle||
+conn/info|read|ok||connection-tracking totals per LAN host
+cupsd/config|read|bundle||
+cupsd/status|read|bundle||
+cwmp/get|read|bundle||
+cwmp/set|write|bundle||
+cwmp/status|read|bundle||
+ddns/config|read|bundle||
+ddns/config/add|write|bundle||
+ddns/config/del|write|bundle||
+ddns/status/clear|write|bundle||
+ddns/status/get|read|bundle||
+ddns/update|write|bundle||
+default/admin|danger|bundle||
+dhcpd/config/get|read|ok|"lan"|DHCP pool, mask, gateway, DNS, lease time
+dhcpd/config/set|write|bundle||
+dhcpd/lease/show|read|ok|"lan"|current leases: MAC, IP, remaining seconds, hostname
+dhcpd/reservedaddr/add|write|used|{"ntag":"lan","mac","ip","desc"}|one reservation per call
+dhcpd/reservedaddr/del|write|used|{"ntag":"lan","mac":[macs]}|delete reservations
+dhcpd/reservedaddr/show|read|ok|"lan"|static DHCP reservations
+dhcpd/status|read|ok|"lan"|DHCP server running or suspended
+diffserv/config|read|bundle||
+dmz/config|read|ok||DMZ mode, host MAC, lease
+dos/config|read|bundle||
+easymesh/config|read|ok|none to read; wifi_all or wifi_band settings to write|EasyMesh role and main/guest Wi-Fi profiles (keys in clear); setter comes from admin UI
+easymesh/info|read|ok||EasyMesh active flag and role
+easymesh/show/agent|read|bundle||
+fan/config|read|bundle||
+fan/config/original|read|bundle||
+fan/running|read|absent||this model answers "Method not found"
+firewall/add|write|bundle||
+firewall/del|write|bundle||
+firewall/get|read|ok||firewall rules
+firewall/max|read|bundle||
+firewall/set|write|bundle||
+firmware/info|read|ok||running firmware: version, build date, snapshot id
+firmware/upgrade/online|danger|bundle||step 2: the router downloads and flashes the latest image itself, then reboots; an error answer means nothing to upgrade; never sent to real hardware by us
+firmware/upgrade/prepare|danger|bundle|{"method":"auto"}|step 1 of "upgrade now" (online upgrade); never sent to real hardware by us
+firmware/upgrade/status|read|ok||stage idle, starting, checking, downloading, waiting, writing, succeeded or failed (plus a downloading percent and a failed reason: download, format, version, internal)
+firmware/version/latest|read|ok||newest firmware version the router knows of
+fm/guest/account|read|bundle||
+fm/guest/account/delete|write|bundle||
+fm/guest/online|read|bundle||
+fm/list|read|bundle||
+ftp/config|read|bundle||
+ftp/port/add|write|bundle||
+ftp/port/del|write|bundle||
+ftp/port/list|read|bundle||
+geoip/blocked/pcount|read|bundle||
+geoip/country/list|read|bundle||
+geoip/db/download|write|bundle||
+geoip/enable|write|bundle||
+geoip/get|read|bundle||
+geoip/policy/remove|write|bundle||
+geoip/policy/set|write|bundle||
+geoip/white/list|read|bundle||
+geoip/white/remove|write|bundle||
+geoip/white/set|write|bundle||
+history/range/spec|read|bundle||
+history/station/connection/state|read|bundle||
+history/station/count/chart|read|bundle||
+history/station/count/max|read|bundle||
+history/station/count/stalist|read|bundle||
+history/station/disconnection/count/chart|read|bundle||
+history/station/disconnection/count/max|read|bundle||
+history/station/rssi/chart|read|bundle||
+history/station/rssi/min|read|bundle||
+historyd/clear|write|bundle||
+historyd/config|read|bundle||
+historyd/storage|read|bundle||
+hostscan/log/clear|write|bundle||
+hostscan/log/read|read|bundle||
+hostscan/params|read|bundle||
+hostscan/progressing|read|bundle||
+hostscan/start|write|bundle||
+hostscan/stop|write|bundle||
+http/config|read|ok|none to read; {"remotehttp_flag","remotehttp_port","commit":true} to write (remote-admin off also sends remotehttps_flag:false)|admin ports and remote (WAN) admin flags; the write body is from the admin bundle, never sent by us
+httpd/direct/portcfg|read|bundle||
+https/cert/config|read|bundle||
+https/cert/del|danger|bundle||
+https/cert/gen|danger|bundle||
+https/cert/get|read|bundle||
+https/cert/info|read|bundle||
+https/cert/set|write|bundle||
+httpsd/port|read|bundle||
+icc/cli/connect/status|read|bundle||
+icc/cli/enroll|write|bundle||
+icc/cli/enroll/cancel|write|bundle||
+icc/cli/enroll/info|read|bundle||
+icc/cli/enroll/status|read|bundle||
+icc/cli/profile|read|bundle||
+icc/cli/site_config/show|read|bundle||
+id/device/user_count|read|bundle||
+id/keyset/list|read|bundle||
+id/keyset/remove_user|write|bundle||
+iptv/config|read|bundle||
+iptv/mode|write|bundle||
+iptv/public/port|read|bundle||
+l2tp/server/config|read|bundle||
+led/config|read|bundle||
+led/status|read|ok||LED on or off
+macvlan/add|write|bundle||
+macvlan/del|write|bundle||
+macvlan/get|read|bundle||
+media/config|read|bundle||
+media/db/show|read|bundle||
+media/db/update|write|bundle||
+mudfish/config|read|bundle||
+mudfish/status|read|bundle||
+nas/user/add|write|bundle||
+nas/user/del|write|bundle||
+nas/user/info|read|bundle||
+nas/user/modify|write|bundle||
+nas/user/show|read|bundle||
+nas/user/show/online|read|bundle||
+nat/config|read|ok||NAT enabled flag
+network/arp/flush|danger|bundle||
+network/dns/config|read|ok||manual DNS settings
+network/dns/info|read|ok||DNS servers in use
+network/info|read|bundle||
+network/interface/lan/config|read|ok||LAN configuration
+network/interface/lan/info|read|ok||LAN bridge: IP, mask, MAC, MTU
+network/interface/lan/scan/apcp|write|bundle||
+network/interface/lan/scan/dhcp|write|bundle||
+network/interface/lan/stations|read|ok||every device the router sees: MAC, IP, name, wired port or Wi-Fi BSS/RSSI/speeds
+network/interface/wan1/config|read|ok||WAN configuration (type, DHCP/PPPoE/static options)
+network/interface/wan1/info|read|ok||WAN type, link, status, IP, mask, gateway, MAC, MTU, connected seconds
+network/interface/wan1/resume|danger|bundle||
+network/interface/wan1/scan|write|bundle||
+network/interface/wan1/suspend|danger|bundle||
+partition/add|danger|bundle||
+partition/del|danger|bundle||
+partition/supported_fs|read|bundle||
+port/link/config|read|bundle||
+port/link/info|read|ok||per port: supported speeds
+port/link/status|read|ok||per port: negotiated link speed
+port/num|read|ok||{"wan": 1, "lan": 4}
+port/role|read|absent||switch port role; this model answers "Method not found"
+port/stat/clear|write|bundle||
+port/stat/get|read|ok||per port rx/tx packet and byte counters
+portforward/add|write|used|{"name","active","protocol","target","src":{"start"[,"end"]},"dst":{...}}|add a rule
+portforward/config|read|bundle||
+portforward/del|write|used|{"type":"user","list":[names]}|delete rules by name; answers the new list
+portforward/get|read|ok|"user" or "upnp"|port-forward rules: name, active, protocol, target, src (external) and dst (internal) ports
+portforward/max|read|ok||maximum number of rules
+portforward/set|write|used||change a rule
+power/beep|write|bundle||
+power/report_on_error|write|bundle||
+power/status|read|absent||this model answers "Method not found"
+ppp/user/add|write|bundle||
+ppp/user/del|write|bundle||
+ppp/user/disconnect|write|bundle||
+ppp/user/max|read|bundle||
+ppp/user/set|write|bundle||
+ppp/user/show|read|bundle||
+pptp/server/config|read|bundle||
+product/info|read|ok||model, id, board, MACs, vendor, mesh support
+product/name|read|ok||model name string
+product/support_func|read|bundle||
+qos/config|read|bundle||
+qos/rule/del|write|bundle||
+qos/rule/set|write|bundle||
+qos/rule/show|read|ok||QoS rules
+reboot/now|danger|bundle||reboot the router immediately; never called by us
+reboot/timer|danger|bundle||
+route/static/add|write|bundle||
+route/static/del|write|bundle||
+route/static/max|read|bundle||
+route/static/set|write|bundle||
+route/static/show|read|ok||static routes
+routine/add|write|bundle||
+routine/del|write|bundle||
+routine/expire|read|bundle||
+routine/get|read|bundle||
+routine/services|read|bundle||
+routine/set|write|bundle||
+routine/status|read|bundle||
+samba/config|read|bundle||
+session/info|session|ok||who am I: ip, mac, location, idle timeout, level
+session/login|write|used|{"id","pw"}|log in; answers {"result": "done"}; sets the session cookie
+session/logout|write|ok||log out
+session/update|write|bundle||
+si/net/profile|read|bundle||
+si/net/profile/clear|write|bundle||
+snapshot/config|read|bundle||
+snapshot/delall|write|bundle||
+snapshot/new|write|bundle||
+switch/jumbo_frame/config|read|bundle||
+switch/mirror/config|read|bundle||
+switch/mirror/port|read|bundle||
+switch/trunk/config|read|bundle||
+switch/trunk/port|read|bundle||
+syslog/active|write|bundle||
+syslog/clear|write|bundle||
+syslog/email/config|read|bundle||
+syslog/email/send|write|bundle||
+syslog/max|read|bundle||
+syslog/show|read|bundle||
+system/info|read|ok||version, uptime, WAN link speed, DHCP range, SSIDs (incl. Wi-Fi passwords in clear)
+system/name|read|ok||device name
+system/temperature|read|absent|"cpu"|CPU temperature; this model answers "Config error"
+tethering/config|read|bundle||
+tethering/status|read|ok||USB tethering state
+time/config|read|ok||time server, time zone, DST
+torrent/config|read|bundle||
+ui/lang/config|read|ok||admin UI language
+ui/lang/list|read|bundle||
+ui/redirect_on_error|write|bundle||
+upnp/config|read|ok|none to read; true or false to write|UPnP enabled flag; boolean setter comes from admin UI
+upnp/relay|read|bundle||
+url/config|read|bundle||
+urlredir/config|read|bundle||
+urlredir/freedevice/add|write|bundle||
+urlredir/freedevice/del|write|bundle||
+urlredir/freedevice/show|read|bundle||
+usb/event/count|read|bundle||
+usb/mode|write|bundle||
+usb/mount|write|bundle||
+usb/mount/list|read|bundle||
+usb/service/apply|write|bundle||
+usb/service/status|read|bundle||
+usb/show|read|ok||USB devices and partitions
+usb/umount|danger|bundle||
+vpncli/connect|write|bundle||
+vpncli/disconnect|write|bundle||
+vpncli/filter/list|read|bundle||
+vpncli/filter/remove|write|bundle||
+vpncli/filter/set|write|bundle||
+vpncli/server/list|read|bundle||
+vpncli/server/remove|write|bundle||
+vpncli/server/set|write|bundle||
+vpncli/status/list|read|bundle||
+vpncli/upload/config|read|bundle||
+wan/heartbeat|write|ok||WAN heartbeat (keep-alive) settings
+wg/client/add|write|bundle||
+wg/client/change|write|bundle||
+wg/client/del|write|bundle||
+wg/client/show|read|bundle||
+wg/peer/add|write|bundle||
+wg/peer/change|write|bundle||
+wg/peer/del|write|bundle||
+wg/peer/show|read|bundle||
+wg/server/clear|write|bundle||
+wg/server/set|write|bundle||
+wg/server/show|read|bundle||
+wireless/band/info|read|ok||per band: activated, channel, bandwidth, DFS state
+wireless/band/set|danger|bundle||
+wireless/band/show|read|ok||per band settings: channel, mode, width, TX power, streams
+wireless/band/support|read|bundle||
+wireless/bss/clear|write|bundle||
+wireless/bss/info|read|ok||per SSID: running, MAC, interface
+wireless/bss/set|write|bundle|{"bss","enable","commit":true} for an enable-only change|set SSID options; enable-only request comes from admin UI
+wireless/bss/show|read|ok||per SSID settings: SSID, hidden, authentication, password (in clear), max stations
+wireless/channel/list|read|bundle||
+wireless/channel/scan|write|bundle||
+wireless/client/info|read|ok||repeater/client-mode link state per band
+wireless/client/set|write|bundle||
+wireless/client/show|read|ok||repeater/client-mode settings per band
+wireless/info|read|ok||per band: supported modes, widths, authentication, country
+wireless/mac/add|write|bundle||
+wireless/mac/del|write|bundle||
+wireless/mac/policy|write|bundle||
+wireless/mac/show|read|ok||Wi-Fi MAC filter policy and list per SSID
+wireless/mlo/info|read|absent||Wi-Fi 7 multi-link operation; this model answers "Method not found"
+wireless/scan|write|bundle||
+wireless/wps/info|read|ok||WPS pairing state per band: run, success, fail or stop
+wireless/wps/start|write|bundle||
+wireless/wps/stop|write|bundle|"band" (e.g. "5g")|stop the current WPS pairing; not undoable
+wl/operation|write|bundle||
+wol/add|write|bundle||
+wol/del|write|bundle||
+wol/show|read|ok||Wake-on-LAN list
+wol/signal|write|bundle||

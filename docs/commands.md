@@ -74,16 +74,18 @@ A change tool returns a preview first. The same call with `confirm: true` sends 
 
 ![A change goes through preview, your yes and a saved copy of the old settings](https://raw.githubusercontent.com/elfenomenokim/iptime-cli/main/docs/diagrams/router-flow.light.png)
 
-## Python
+## Scripts
+
+The Python library ended with 0.3.2; `import iptime_cli` does not work from 0.4.0 on. Run the command and read its JSON instead:
 
 ```python
-from iptime_cli import Router
+import json, subprocess
 
-with Router("192.168.0.1", "admin", password) as router:
-    print(router.firmware())
+info = json.loads(subprocess.check_output(["iptime", "info", "--json"]))
+print(info["firmware"]["version"])
 ```
 
-`Router(host, user, password, dry_run=True)` returns write requests instead of sending them; `router.call(method, params)` sends one API method. Logging in may end an admin session that is open in a browser.
+`iptime call METHOD [JSON]` sends one API method. Logging in may end an admin session that is open in a browser.
 
 ## Classic admin UI
 
@@ -92,8 +94,10 @@ Experimental and read-only: `info`, `clients`, `wan`, `wifi`, `port list`, `dhcp
 ## Practise without a router
 
 ```sh
-uvx --from iptime-cli python -m iptime_cli.fake_router --port 18180
+uvx --from iptime-cli==0.3.2 python -m iptime_cli.fake_router --port 18180
 ```
+
+This borrows the fake router of the last Python version. In a source checkout, `cargo run --example fake_router -- --port 18180` starts the current one.
 
 In another terminal, set `IPTIME_HOST=127.0.0.1:18180` and `IPTIME_PASSWORD=secret`. Add `--old-ui` to rehearse the classic UI. The device list is made up.
 
@@ -114,11 +118,11 @@ Checked on 2026-12-26 from each project's README.
 | [iptime-mcp](https://github.com/mikusnuz/iptime-mcp) | You work only through an AI app and want a much wider catalog of operations (Node). |
 | [iptime-console](https://github.com/YangTaeyoung/iptime-console) | You want a new web interface with usage history (runs from a checkout). |
 | [iptime_manager](https://github.com/plplaaa2/iptime_manager) | You want the router inside Home Assistant. |
-| iptime-cli | You want terminal commands, scripts or an AI app, a read-only risk check and undo, with nothing but Python. |
+| iptime-cli | You want terminal commands, scripts or an AI app, a read-only risk check and undo, in one program. |
 | An AI browser | You would rather let an agent click the admin page. It sees the whole page, and there is no request preview or saved copy to undo from. |
 
 ## Development
 
 ```sh
-PYTHONPATH=src python3 -m unittest discover -s tests
+cargo test
 ```

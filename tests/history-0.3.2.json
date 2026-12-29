@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "20261226T010203000004Z-0123abcd",
+  "timestamp": "2026-12-26T01:02:03.000004+00:00",
+  "router": "ROUTER",
+  "mac": "AA:BB:CC:00:10:01",
+  "operation": "port rm",
+  "undoable": true,
+  "scope": {
+    "ports": [
+      "Web server"
+    ]
+  },
+  "settings": {
+    "ports": [
+      {
+        "name": "Web server",
+        "active": true,
+        "protocol": "tcp",
+        "target": "192.168.0.10",
+        "src": {
+          "start": 8080
+        },
+        "dst": {
+          "start": 80
+        }
+      }
+    ]
+  },
+  "unavailable": []
+}

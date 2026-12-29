@@ -5,6 +5,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-29
+
+iptime-cli is now one program written in Rust. The commands, options, output, config file, saved
+history and MCP tools stay the same, and so does the way to install it.
+
+### Removed
+
+- **`import iptime_cli` no longer works.** The last version with the Python library is **0.3.2**:
+  `pip install "iptime-cli==0.3.2"`. From a script, run `iptime ... --json` instead.
+- `python -m iptime_cli` and the bundled `python -m iptime_cli.fake_router`. The fake router is now
+  `cargo run --example fake_router` in the source.
+
+### Changed
+
+- The package carries a ready program for macOS (Apple silicon, Intel), Linux (x86-64, Arm64; glibc
+  2.28 or later) and Windows (x86-64). Elsewhere, such as Alpine Linux, installing builds it from
+  source and needs [Rust](https://rustup.rs).
+- `iptime port rm A --dry-run B` accepts names on both sides of an option.
+- Help and usage-error texts are laid out differently; the exit code for wrong usage is still 2.
+- An HTTPS router must offer TLS 1.2 or later with a forward-secret cipher.
+
+### 한국어
+
+- iptime-cli가 Rust로 만든 프로그램 하나로 바뀌었습니다. 명령어, 옵션, 출력, 설정 파일, 저장된 기록,
+  MCP 도구, 설치 방법은 그대로입니다. 0.3.2로 바꾼 설정도 `iptime undo`로 되돌릴 수 있습니다.
+- **`import iptime_cli`는 더 이상 되지 않습니다.** 파이썬 라이브러리가 들어 있는 마지막 버전은
+  **0.3.2**입니다(`pip install "iptime-cli==0.3.2"`). 스크립트에서는 `iptime ... --json`을 실행하세요.
+- 맥, 리눅스(x86-64, Arm64), 윈도우(x86-64)용 프로그램이 패키지에 들어 있습니다. 그 밖의 환경에서는
+  설치할 때 소스에서 빌드하므로 [Rust](https://rustup.rs)가 필요합니다.
+
 ## [0.3.2] - 2026-12-26
 
 ### Added
